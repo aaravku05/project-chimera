@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useCognitionStream } from '../hooks/useCognitionStream';
 import { MindView } from './MindView';
