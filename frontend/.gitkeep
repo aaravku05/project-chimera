@@ -1,0 +1,3 @@
+// Frontend placeholder — will be initialized with Vite + React + TS + Tailwind
+// Run: npx -y create-vite@latest ./ -- --template react-ts
+// Then: npm install -D tailwindcss @tailwindcss/vite

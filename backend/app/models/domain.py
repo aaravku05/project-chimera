@@ -1,0 +1,248 @@
+"""
+Project Chimera — Core Domain Models
+=====================================
+Pydantic models representing the fundamental entities of the
+AI Cognition Operating System.
+
+Design constraints:
+  - All models must be JSON-serializable for SQLite storage.
+  - No heavy embedding vectors stored inline — use external refs.
+  - Timestamps use UTC ISO-8601 strings for portability.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field
+
+
+# ---------------------------------------------------------------------------
+# Enums
+# ---------------------------------------------------------------------------
+
+class CognitionStatus(str, Enum):
+    """Lifecycle states of a cognition session."""
+    IDLE = "idle"
+    REASONING = "reasoning"
+    EXECUTING = "executing"
+    WAITING = "waiting"
+    COMPLETED = "completed"
+    ERROR = "error"
+
+
+class NodeType(str, Enum):
+    """Categories of knowledge-graph nodes."""
+    CONCEPT = "concept"
+    FACT = "fact"
+    MEMORY = "memory"
+    GOAL = "goal"
+    TASK = "task"
+    OBSERVATION = "observation"
+    ARTIFACT = "artifact"
+
+
+class EdgeRelation(str, Enum):
+    """Semantic relationship types between graph nodes."""
+    RELATES_TO = "relates_to"
+    CAUSES = "causes"
+    SUPPORTS = "supports"
+    CONTRADICTS = "contradicts"
+    DEPENDS_ON = "depends_on"
+    DERIVED_FROM = "derived_from"
+    PART_OF = "part_of"
+    PRECEDES = "precedes"
+    INSTANCE_OF = "instance_of"
+
+
+class AgentStatus(str, Enum):
+    """Execution status of an agent response."""
+    PENDING = "pending"
+    STREAMING = "streaming"
+    SUCCESS = "success"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class UserRole(str, Enum):
+    """Roles for access control."""
+    ADMIN = "admin"
+    USER = "user"
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _new_id() -> str:
+    return uuid.uuid4().hex
+
+
+# ---------------------------------------------------------------------------
+# Domain Models
+# ---------------------------------------------------------------------------
+
+class GraphNode(BaseModel):
+    """
+    A single vertex in the knowledge / memory graph.
+
+    Nodes carry typed content and optional metadata.  Embedding vectors
+    are **not** stored inline (to avoid RAM bloat) — instead we keep an
+    opaque `embedding_ref` that the memory service can resolve lazily.
+    """
+
+    id: str = Field(default_factory=_new_id, description="Unique node identifier.")
+    label: str = Field(..., min_length=1, max_length=256, description="Human-readable label.")
+    node_type: NodeType = Field(default=NodeType.CONCEPT, description="Semantic category.")
+    content: str = Field(default="", description="Full textual content of this node.")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Arbitrary key-value metadata.")
+    embedding_ref: Optional[str] = Field(
+        default=None,
+        description="Opaque reference to a precomputed embedding (resolved by MemoryService).",
+    )
+    weight: float = Field(default=1.0, ge=0.0, le=100.0, description="Importance / relevance weight.")
+    created_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
+
+    model_config = {"from_attributes": True}
+
+
+class GraphEdge(BaseModel):
+    """
+    A directed, weighted edge connecting two `GraphNode` vertices.
+
+    Edges encode semantic relationships (e.g. *supports*, *contradicts*)
+    and carry an optional metadata payload for provenance tracking.
+    """
+
+    id: str = Field(default_factory=_new_id, description="Unique edge identifier.")
+    source_id: str = Field(..., description="ID of the source GraphNode.")
+    target_id: str = Field(..., description="ID of the target GraphNode.")
+    relation: EdgeRelation = Field(default=EdgeRelation.RELATES_TO, description="Semantic relation type.")
+    weight: float = Field(default=1.0, ge=0.0, le=100.0, description="Strength of the relationship.")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Provenance and extra context.")
+    created_at: datetime = Field(default_factory=_utc_now)
+
+    model_config = {"from_attributes": True}
+
+
+class CognitionState(BaseModel):
+    """
+    Snapshot of the system's cognitive state at a point in time.
+
+    This is the central "register file" of the cognition engine:
+    it tracks the active goal, working-memory window, accumulated
+    reasoning trace, and the current execution status.
+
+    Working memory is kept as a **bounded list** of node IDs to
+    avoid unbounded RAM growth during long sessions.
+    """
+
+    id: str = Field(default_factory=_new_id, description="Unique state identifier.")
+    session_id: str = Field(default_factory=_new_id, description="Parent session identifier.")
+    status: CognitionStatus = Field(default=CognitionStatus.IDLE, description="Current lifecycle status.")
+    current_goal: Optional[str] = Field(default=None, description="Natural-language description of the active goal.")
+    active_context: str = Field(
+        default="",
+        description="Compressed context string fed to the LLM on the next turn.",
+    )
+    working_memory: list[str] = Field(
+        default_factory=list,
+        max_length=64,
+        description="Bounded list of GraphNode IDs currently in working memory.",
+    )
+    reasoning_trace: list[str] = Field(
+        default_factory=list,
+        description="Ordered chain-of-thought steps accumulated so far.",
+    )
+    turn_count: int = Field(default=0, ge=0, description="Number of LLM turns executed in this state.")
+    token_budget_remaining: int = Field(
+        default=1_000_000,
+        ge=0,
+        description="Estimated remaining token budget for the session.",
+    )
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
+
+    model_config = {"from_attributes": True}
+
+
+class ToolCall(BaseModel):
+    """A single tool invocation recorded inside an AgentResponse."""
+
+    name: str = Field(..., description="Tool / function name.")
+    arguments: dict[str, Any] = Field(default_factory=dict, description="Arguments passed to the tool.")
+    result: Optional[str] = Field(default=None, description="Serialized result, if available.")
+
+
+class AgentResponse(BaseModel):
+    """
+    The output of a single agent execution cycle.
+
+    Captures the generated text, any tool calls, performance metrics,
+    and a link back to the `CognitionState` that triggered it.
+    Token and latency tracking is critical for staying within the
+    resource budget on constrained hardware.
+    """
+
+    id: str = Field(default_factory=_new_id, description="Unique response identifier.")
+    agent_id: str = Field(..., description="Identifier of the agent that produced this response.")
+    cognition_state_id: str = Field(
+        ...,
+        description="ID of the CognitionState that was active when this response was generated.",
+    )
+    status: AgentStatus = Field(default=AgentStatus.PENDING, description="Execution status.")
+    response_text: str = Field(default="", description="The agent's natural-language output.")
+    reasoning_trace: list[str] = Field(
+        default_factory=list,
+        description="Internal chain-of-thought steps (if exposed by the model).",
+    )
+    tool_calls: list[ToolCall] = Field(
+        default_factory=list,
+        description="Ordered list of tool invocations made during this response.",
+    )
+    confidence: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Self-assessed confidence score (0–1).",
+    )
+    tokens_used: int = Field(default=0, ge=0, description="Total tokens consumed (prompt + completion).")
+    latency_ms: int = Field(default=0, ge=0, description="Wall-clock execution time in milliseconds.")
+    error_message: Optional[str] = Field(default=None, description="Error details if status is FAILED.")
+    created_at: datetime = Field(default_factory=_utc_now)
+
+    model_config = {"from_attributes": True}
+
+
+class User(BaseModel):
+    """
+    Core User entity for authentication and rate limiting.
+    """
+    id: str = Field(default_factory=_new_id)
+    username: str = Field(..., min_length=3, max_length=50)
+    role: UserRole = Field(default=UserRole.USER)
+    is_approved: bool = Field(default=False)
+    rate_limit_rpm: int = Field(default=2, ge=0)
+    rate_limit_rpd: int = Field(default=50, ge=0)
+    created_at: datetime = Field(default_factory=_utc_now)
+
+    model_config = {"from_attributes": True}
+
+
+class UserCreate(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=6, max_length=128)
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
