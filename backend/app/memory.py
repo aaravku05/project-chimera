@@ -11,13 +11,16 @@ import random
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Column, String, Float, DateTime, ForeignKey, JSON, Enum, Boolean, Integer
+from sqlalchemy import Column, String, Float, DateTime, ForeignKey, JSON, Enum, Boolean, Integer, delete
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.sql.expression import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
-from app.models.domain import GraphNode, GraphEdge, NodeType, EdgeRelation, User, UserRole
+from app.models.domain import (
+    GraphNode, GraphEdge, NodeType, EdgeRelation, User, UserRole,
+    WorkspaceRole, Workspace, WorkspaceMember, ChatSession, ChatMessage
+)
 
 Base = declarative_base()
 
@@ -46,11 +49,78 @@ class UserModel(Base):
         )
 
 
+class RateLimitRequestModel(Base):
+    """SQLAlchemy ORM model for tracking API request timestamps for rate limiting."""
+    __tablename__ = "rate_limit_requests"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    timestamp = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class WorkspaceModel(Base):
+    __tablename__ = "workspaces"
+    id = Column(String(32), primary_key=True)
+    name = Column(String(100), nullable=False)
+    owner_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def to_domain(self) -> Workspace:
+        return Workspace(id=self.id, name=self.name, owner_id=self.owner_id, created_at=self.created_at)
+
+
+class WorkspaceMemberModel(Base):
+    __tablename__ = "workspace_members"
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), primary_key=True)
+    user_id = Column(String(32), ForeignKey("users.id"), primary_key=True)
+    role = Column(Enum(WorkspaceRole), default=WorkspaceRole.MEMBER)
+    joined_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def to_domain(self) -> WorkspaceMember:
+        return WorkspaceMember(workspace_id=self.workspace_id, user_id=self.user_id, role=self.role, joined_at=self.joined_at)
+
+
+class ChatSessionModel(Base):
+    __tablename__ = "chat_sessions"
+    id = Column(String(32), primary_key=True)
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), nullable=False, index=True)
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(255), default="New Chat")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc)
+    )
+
+    def to_domain(self) -> ChatSession:
+        return ChatSession(
+            id=self.id, workspace_id=self.workspace_id, user_id=self.user_id, 
+            title=self.title, created_at=self.created_at, updated_at=self.updated_at
+        )
+
+
+class ChatMessageModel(Base):
+    __tablename__ = "chat_messages"
+    id = Column(String(32), primary_key=True)
+    session_id = Column(String(32), ForeignKey("chat_sessions.id"), nullable=False, index=True)
+    role = Column(String(50), nullable=False)
+    content = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    def to_domain(self) -> ChatMessage:
+        return ChatMessage(
+            id=self.id, session_id=self.session_id, role=self.role, 
+            content=self.content, created_at=self.created_at
+        )
+
+
 class NodeModel(Base):
     """SQLAlchemy ORM model for GraphNode."""
     __tablename__ = "nodes"
     
     id = Column(String(32), primary_key=True)
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), nullable=False, index=True)
     label = Column(String(256), nullable=False)
     node_type = Column(Enum(NodeType), default=NodeType.CONCEPT)
     content = Column(String, default="")
@@ -67,6 +137,7 @@ class NodeModel(Base):
     def to_domain(self) -> GraphNode:
         return GraphNode(
             id=self.id,
+            workspace_id=self.workspace_id,
             label=self.label,
             node_type=self.node_type,
             content=self.content,
@@ -83,6 +154,7 @@ class EdgeModel(Base):
     __tablename__ = "edges"
     
     id = Column(String(32), primary_key=True)
+    workspace_id = Column(String(32), ForeignKey("workspaces.id"), nullable=False, index=True)
     source_id = Column(String(32), ForeignKey("nodes.id"), nullable=False, index=True)
     target_id = Column(String(32), ForeignKey("nodes.id"), nullable=False, index=True)
     relation = Column(Enum(EdgeRelation), default=EdgeRelation.RELATES_TO)
@@ -93,6 +165,7 @@ class EdgeModel(Base):
     def to_domain(self) -> GraphEdge:
         return GraphEdge(
             id=self.id,
+            workspace_id=self.workspace_id,
             source_id=self.source_id,
             target_id=self.target_id,
             relation=self.relation,
@@ -112,6 +185,7 @@ class MemoryGraphService:
         """Stores a new concept (Node) in the SQLite graph."""
         model = NodeModel(
             id=node.id,
+            workspace_id=node.workspace_id,
             label=node.label,
             node_type=node.node_type,
             content=node.content,
@@ -125,10 +199,20 @@ class MemoryGraphService:
         await self.session.commit()
         return node
 
+    async def delete_concept(self, node_id: str) -> bool:
+        """Deletes a concept and any edges referencing it."""
+        # Delete edges first to avoid foreign key violations if enforced
+        await self.session.execute(delete(EdgeModel).where((EdgeModel.source_id == node_id) | (EdgeModel.target_id == node_id)))
+        # Delete the node
+        result = await self.session.execute(delete(NodeModel).where(NodeModel.id == node_id))
+        await self.session.commit()
+        return result.rowcount > 0
+
     async def link_concepts(self, edge: GraphEdge) -> GraphEdge:
         """Creates a semantic link (Edge) between two concepts."""
         model = EdgeModel(
             id=edge.id,
+            workspace_id=edge.workspace_id,
             source_id=edge.source_id,
             target_id=edge.target_id,
             relation=edge.relation,
@@ -150,12 +234,13 @@ class DivergentMemoryEngine:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_associative_leaps(self, core_concept_id: str, distraction_probability: float = 0.35) -> Optional[GraphNode]:
+    async def get_associative_leaps(self, core_concept_id: str, workspace_id: str, distraction_probability: float = 0.35) -> Optional[GraphNode]:
         """
-        Executes a random walk through the SQLite graph.
+        Executes a random walk through the SQLite graph for a given workspace.
         
         Args:
             core_concept_id: The ID of the node currently in focus.
+            workspace_id: The workspace ID to scope the memory graph.
             distraction_probability: Chance (0.0 to 1.0) to completely abandon 
                                      the current context and pull a random node.
                                      
@@ -165,7 +250,13 @@ class DivergentMemoryEngine:
         if random.random() < distraction_probability:
             # ── Divergent Tangent ──
             # Ignore the core concept entirely; pull a totally random node.
-            stmt = select(NodeModel).order_by(func.random()).limit(1)
+            count_stmt = select(func.count()).select_from(NodeModel).where(NodeModel.workspace_id == workspace_id)
+            count = await self.session.scalar(count_stmt)
+            if not count:
+                return None
+                
+            offset = random.randint(0, count - 1)
+            stmt = select(NodeModel).where(NodeModel.workspace_id == workspace_id).offset(offset).limit(1)
             result = await self.session.execute(stmt)
             model = result.scalar_one_or_none()
             
@@ -186,7 +277,13 @@ class DivergentMemoryEngine:
             
             if not edge:
                 # If no edges exist for this concept, fallback to a random node
-                stmt = select(NodeModel).order_by(func.random()).limit(1)
+                count_stmt = select(func.count()).select_from(NodeModel).where(NodeModel.workspace_id == workspace_id)
+                count = await self.session.scalar(count_stmt)
+                if not count:
+                    return None
+                    
+                offset = random.randint(0, count - 1)
+                stmt = select(NodeModel).where(NodeModel.workspace_id == workspace_id).offset(offset).limit(1)
                 result = await self.session.execute(stmt)
                 fallback_model = result.scalar_one_or_none()
                 return fallback_model.to_domain() if fallback_model else None

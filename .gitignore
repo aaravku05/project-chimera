@@ -6,6 +6,8 @@ __pycache__/
 !.env.example
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 .venv/
 venv/
 node_modules/

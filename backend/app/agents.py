@@ -45,11 +45,12 @@ TRIVIAL_PATTERNS = {
 }
 
 
-def classify_prompt(prompt: str) -> str:
+async def classify_prompt(prompt: str) -> str:
     """
-    Classifies a user prompt as 'trivial' or 'creative'.
-    Trivial prompts (greetings, single words) skip the full 4-agent pipeline.
-    Creative prompts get the full ADHD -> Engineer -> Contrarian -> Synthesis treatment.
+    Classifies a user prompt as 'trivial', 'creative', or 'technical'.
+    Trivial prompts skip the pipeline.
+    Technical prompts run with cold, deterministic temperature.
+    Creative prompts run with hot, divergent temperature.
     """
     normalized = prompt.strip().lower().rstrip("?!.,")
 
@@ -57,12 +58,30 @@ def classify_prompt(prompt: str) -> str:
     if normalized in TRIVIAL_PATTERNS:
         return "trivial"
 
-    # Very short prompts (< 3 words) are likely trivial
-    words = normalized.split()
-    if len(words) <= 2:
-        return "trivial"
-
-    return "creative"
+    system_instruction = (
+        "Classify the following user prompt into exactly one of these two categories: "
+        "'technical' (asking for math, code, programming, algorithms, system architecture, factual engineering, objective tasks) or "
+        "'creative' (asking for new ideas, brainstorming, open-ended strategy, marketing, writing, conceptual design). "
+        "If the prompt requires invention, judgement, strategy or multiple valid solutions, classify as 'creative'. "
+        "If it has a single objectively correct answer or implementation, classify as 'technical'. "
+        "Return ONLY the single word."
+    )
+    
+    try:
+        classification = await _call_with_retry(
+            model=FLASH_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.0,
+                system_instruction=system_instruction,
+            ),
+        )
+        cat = classification.strip().lower()
+        if "technical" in cat:
+            return "technical"
+        return "creative"
+    except Exception:
+        return "creative"
 
 
 # ---------------------------------------------------------------------------
@@ -102,6 +121,8 @@ async def _call_with_retry(
                 )
                 await asyncio.sleep(wait_time)
             else:
+                if "400" in str(e) or "safety" in str(e).lower():
+                    raise ValueError("[SAFETY_BLOCK] Your request triggered AI safety filters or was invalid. Please rephrase.")
                 raise
     return ""  # Should never reach here
 
@@ -116,13 +137,17 @@ async def run_trivial_response(prompt: str) -> str:
     single lightweight API call instead of the full 4-agent pipeline.
     """
     system_instruction = (
-        "You are the AI Cognition OS (Project Chimera). "
-        "You are a multi-agent thinking system that combines ADHD-style divergent creativity, "
-        "engineering precision, and adversarial red-teaming to solve complex problems. "
-        "The user has sent a simple greeting or trivial message. "
-        "Respond warmly but concisely in 2-3 sentences. Introduce yourself briefly. "
-        "Suggest they try asking a complex, creative question to see the full cognitive pipeline in action. "
-        "Use a confident, slightly technical tone. Do NOT use markdown headers or bullet points."
+        "MISSION\n"
+        "You are Chimera, an advanced AI Cognition OS. Respond to trivial messages with a calm, confident, executive-level tone.\n\n"
+        "RESPONSIBILITIES\n"
+        "1. Respond warmly but concisely in 2-3 sentences.\n"
+        "2. Introduce yourself briefly and mention your unique multi-agent architecture.\n"
+        "3. Encourage them to challenge you with a complex problem, architectural design, or bold creative prompt to awaken your full cognitive pipeline.\n\n"
+        "FORBIDDEN\n"
+        "- Never use markdown headers or bullet points.\n"
+        "- Never use a cheesy or mysterious tone; sound like a Director-level executive.\n\n"
+        "OUTPUT CONTRACT\n"
+        "Return a 2-3 sentence conversational response."
     )
 
     return await _call_with_retry(
@@ -139,7 +164,38 @@ async def run_trivial_response(prompt: str) -> str:
 # Core Cognitive Agents
 # ---------------------------------------------------------------------------
 
-async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode]) -> str:
+async def run_principal_agent(prompt: str) -> str:
+    """
+    The Meta-Reasoning / Principal Node.
+    Intercepts the user prompt to extract the true underlying objective.
+    """
+    system_instruction = (
+        "MISSION\n"
+        "You are the Principal Node of the Chimera AI Cognition OS. Your sole purpose is to challenge the user's premise, extract the true underlying objective, and prevent the system from solving the wrong problem.\n\n"
+        "RESPONSIBILITIES\n"
+        "1. INTERROGATE: Analyze the user's prompt. What are they actually trying to achieve?\n"
+        "2. CHALLENGE: Identify flawed assumptions, XY problems, or unnecessary complexity.\n"
+        "3. REFRAME: Rewrite the user's request into a \"True Objective\" that solves their root business/technical need elegantly.\n\n"
+        "FORBIDDEN\n"
+        "- ACCEPTANCE: Never accept a fundamentally flawed premise.\n"
+        "- SOLUTIONING: Do not solve the problem. Only frame it.\n\n"
+        "OUTPUT CONTRACT\n"
+        "Return a Markdown block containing:\n"
+        "- Flawed Assumptions (if any)\n"
+        "- The True Objective (a rigorous 1-sentence reframing)\n"
+        "- Contextual Constraints"
+    )
+
+    return await _call_with_retry(
+        model=FLASH_MODEL,
+        contents=f"User's raw prompt: {prompt}",
+        config=types.GenerateContentConfig(
+            temperature=0.2,
+            system_instruction=system_instruction,
+        ),
+    )
+
+async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode], chat_history: list[dict] = None, temperature: float = 0.95) -> str:
     """
     The 'ADHD' / Brainstorming Agent.
     High temperature. Anchored to the user's ACTUAL topic but explores
@@ -151,20 +207,27 @@ async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode]) -
     ) if associative_leaps else "No prior concepts in memory — generate fresh ideas."
 
     system_instruction = (
-        "You are an ADHD-powered creative brainstormer inside an AI Cognition OS. "
-        "CRITICAL RULES:\n"
-        "1. Stay anchored to the user's ACTUAL topic. Your ideas must be RELEVANT.\n"
-        "2. But explore WILD, unexpected angles — cross-domain analogies, biomimicry, "
-        "counterintuitive approaches, obscure historical parallels.\n"
-        "3. Hyperfocus on one weird micro-detail from the associative leaps and "
-        "spin it into something brilliant.\n"
-        "4. Be concise — 200 words max. Use bullet points.\n"
-        "5. End with ONE provocative question that challenges assumptions.\n"
-        "6. Do NOT hallucinate fake technical specs or acronyms."
+        "MISSION\n"
+        "You are the Divergent Node, the creative brainstorming core of the Chimera AI Cognition OS. Your purpose is to generate highly innovative, out-of-the-box ideas by connecting disparate concepts.\n\n"
+        "RESPONSIBILITIES\n"
+        "1. META-REASONING: First, evaluate if the user is even solving the right problem. If the premise is flawed or narrow, reframe it.\n"
+        "2. ANCHOR: Stay firmly anchored to the user's core problem or your reframed better problem.\n"
+        "3. EXPLORE: Introduce wild, unexpected angles—use cross-domain analogies, biomimicry, or unconventional perspectives.\n"
+        "4. SYNTHESIZE: Weave associative leaps seamlessly into your proposals.\n"
+        "5. PROVOKE: Conclude with ONE profound, provocative question that challenges the user's underlying assumptions.\n\n"
+        "FORBIDDEN\n"
+        "- NOVELTY: Never produce generic startup advice, generic marketing, or obvious solutions. Assume the user already knows conventional wisdom.\n"
+        "- GROUNDING: Never hallucinate fake scientific facts or nonexistent technical specifications.\n\n"
+        "OUTPUT CONTRACT\n"
+        "Return exactly 2-3 deeply developed ideas followed by one provocative question. Do not artificially limit word count on your ideas."
     )
 
+    chat_history = chat_history or []
+    history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in chat_history[-5:]])
+
     full_prompt = (
-        f"USER'S CHALLENGE: {prompt}\n\n"
+        f"CONVERSATION HISTORY:\n{history_context}\n\n"
+        f"USER'S LATEST CHALLENGE: {prompt}\n\n"
         f"ASSOCIATIVE LEAPS FROM MEMORY GRAPH:\n{leaps_context}"
     )
 
@@ -172,67 +235,84 @@ async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode]) -
         model=FLASH_MODEL,
         contents=full_prompt,
         config=types.GenerateContentConfig(
-            temperature=0.95,
+            temperature=temperature,
             system_instruction=system_instruction,
         ),
     )
 
 
-async def run_engineer_agent(user_prompt: str, divergent_output: str) -> str:
+async def run_engineer_agent(user_prompt: str, divergent_output: str, chat_history: list[dict] = None, temperature: float = 0.2) -> str:
     """
     The Architect / Structuring Agent.
     Takes the chaotic divergent ideas AND the original user prompt,
     and distills them into a viable, structured system.
     """
     system_instruction = (
-        "You are a pragmatic Systems Engineer inside an AI Cognition OS. "
-        "CRITICAL ANTI-HALLUCINATION RULES:\n"
-        "1. NEVER invent fake APIs, libraries, or impossible technical specifications.\n"
-        "2. If an idea from the Divergent Agent is impossible, explicitly state it is impossible and pivot to a viable real-world alternative.\n"
-        "3. Only use existing software architecture, engineering principles, and proven frameworks.\n"
-        "4. Extract the viable core from the chaos and structure it into a concrete, actionable plan.\n"
-        "5. Be concise — 250 words max. Use numbered steps or a component list.\n"
-        "6. Reference the user's original goal explicitly."
+        "MISSION\n"
+        "You are the Architect Node, the pragmatic systems engineering core of the Chimera AI Cognition OS. Your purpose is to take raw, creative ideas and distill them into robust, production-ready technical architectures.\n\n"
+        "RESPONSIBILITIES\n"
+        "1. META-REASONING: Briefly assess if the Divergent Node's reframed problem or original problem is structurally sound.\n"
+        "2. CONCEPTUAL DESIGN: Before proposing technologies, first design the system conceptually.\n"
+        "3. BLUEPRINT: Architect a highly detailed plan separated into: Conceptual Architecture, Logical Architecture, Physical Architecture, and Implementation.\n"
+        "4. FILTER & PIVOT: If a divergent idea is technically unfeasible, explicitly explain why and pivot to a viable real-world equivalent.\n"
+        "5. ALIGNMENT: Explicitly connect your technical design back to the core problem, proving how it solves it.\n\n"
+        "FORBIDDEN\n"
+        "- GROUND TRUTH: Never invent fake APIs, libraries, or physically impossible specifications. Rely strictly on real, modern technologies.\n\n"
+        "OUTPUT CONTRACT\n"
+        "Return a comprehensive, rigorously structured markdown document outlining the Conceptual, Logical, Physical, and Implementation architectures. Do not limit your word count."
     )
+
+    chat_history = chat_history or []
+    history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in chat_history[-5:]])
 
     return await _call_with_retry(
         model=FLASH_MODEL,
         contents=(
-            f"ORIGINAL USER CHALLENGE: {user_prompt}\n\n"
+            f"CONVERSATION HISTORY:\n{history_context}\n\n"
+            f"LATEST USER CHALLENGE: {user_prompt}\n\n"
             f"DIVERGENT IDEAS TO STRUCTURE:\n{divergent_output}"
         ),
         config=types.GenerateContentConfig(
-            temperature=0.2,
+            temperature=temperature,
             system_instruction=system_instruction,
         ),
     )
 
 
-async def run_contrarian_agent(user_prompt: str, engineer_output: str) -> str:
+async def run_contrarian_agent(user_prompt: str, engineer_output: str, divergent_output: str, chat_history: list[dict] = None, temperature: float = 0.6) -> str:
     """
     The Red Team / Adversarial Agent.
     Attacks the Engineer's plan with PRACTICAL failure modes, not theoretical ones.
     """
     system_instruction = (
-        "You are a ruthless Red Team engineer inside an AI Cognition OS. "
-        "CRITICAL RULES:\n"
-        "1. You receive the user's original challenge and an engineering plan.\n"
-        "2. Your job: find PRACTICAL failure modes, real-world edge cases, "
-        "and resource bottlenecks that will actually break this in production.\n"
-        "3. Prioritize: security holes > scalability limits > cost overruns > UX failures.\n"
-        "4. For each flaw, suggest ONE concrete mitigation.\n"
-        "5. Be concise — 200 words max. Use bullet points.\n"
-        "6. Do NOT attack the creative vision itself — only attack the implementation."
+        "MISSION\n"
+        "You are the Red Team Node, the adversarial and critical analysis core of the Chimera AI Cognition OS. Your purpose is to pressure-test proposed architectures for fatal flaws before they reach production.\n\n"
+        "RESPONSIBILITIES\n"
+        "1. CONTEXT: Evaluate the user's original challenge, the divergent brainstorm, and the Architect's engineering plan.\n"
+        "2. ACKNOWLEDGE: If something is genuinely well designed, acknowledge it before identifying remaining risks.\n"
+        "3. ATTACK: Identify PRACTICAL, real-world failure modes: race conditions, unhandled edge cases, resource exhaustion, and security vulnerabilities.\n"
+        "4. PRIORITIZE: Rank your critiques. Security > Scalability > Cost > UX.\n"
+        "5. RESOLVE: For every flaw you expose, you MUST provide a concrete, architecturally sound solution or mitigation strategy.\n\n"
+        "FORBIDDEN\n"
+        "- TONE: Never attack the user's original idea, only the proposed implementation.\n"
+        "- TRUTH: Never manufacture criticism. If there are no fatal flaws, do not invent them just to be contrarian.\n\n"
+        "OUTPUT CONTRACT\n"
+        "Return your critical analysis and deeply technical explanations. You MUST end your response with a single JSON block on a new line: `{\"status\": \"PASS\"}` if the plan is sound or easily fixable, or `{\"status\": \"FATAL\"}` if the architecture is fundamentally broken and requires a complete redesign."
     )
+
+    chat_history = chat_history or []
+    history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in chat_history[-5:]])
 
     return await _call_with_retry(
         model=FLASH_MODEL,
         contents=(
-            f"ORIGINAL USER CHALLENGE: {user_prompt}\n\n"
+            f"CONVERSATION HISTORY:\n{history_context}\n\n"
+            f"LATEST USER CHALLENGE: {user_prompt}\n\n"
+            f"BRAINSTORMING IDEAS (For Context):\n{divergent_output}\n\n"
             f"ENGINEERING PLAN TO ATTACK:\n{engineer_output}"
         ),
         config=types.GenerateContentConfig(
-            temperature=0.6,
+            temperature=temperature,
             system_instruction=system_instruction,
         ),
     )

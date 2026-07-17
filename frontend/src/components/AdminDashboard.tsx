@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Shield, Check, Settings2, X, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 export const AdminDashboard: React.FC = () => {
   const { token, user } = useAuth();
@@ -8,15 +9,19 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     fetchUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   const fetchUsers = async () => {
     try {
-      const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const backendUrl = import.meta.env.VITE_API_URL || '';
       const res = await fetch(`${backendUrl}/api/admin/users`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (res.ok) setUsers(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setUsers(data);
+      }
     } catch (e) {
       console.error(e);
     }
@@ -24,12 +29,17 @@ export const AdminDashboard: React.FC = () => {
 
   const handleApprove = async (userId: string) => {
     try {
-      const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      await fetch(`${backendUrl}/api/admin/users/${userId}/approve`, {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/admin/users/${userId}/approve`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
-      fetchUsers();
+      if (res.ok) {
+        toast.success("User approved");
+        fetchUsers();
+      } else {
+        toast.error("Failed to approve user");
+      }
     } catch (e) {
       console.error(e);
     }
@@ -50,8 +60,8 @@ export const AdminDashboard: React.FC = () => {
     if (isNaN(parsedRpd)) return;
     
     try {
-      const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      await fetch(`${backendUrl}/api/admin/users/${userId}/limits`, {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/admin/users/${userId}/limits`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -59,7 +69,12 @@ export const AdminDashboard: React.FC = () => {
         },
         body: JSON.stringify({ rate_limit_rpm: parsedRpm, rate_limit_rpd: parsedRpd })
       });
-      fetchUsers();
+      if (res.ok) {
+        toast.success("Limits updated");
+        fetchUsers();
+      } else {
+        toast.error("Failed to update limits");
+      }
     } catch (e) {
       console.error(e);
     }
@@ -69,14 +84,21 @@ export const AdminDashboard: React.FC = () => {
     if (!window.confirm(`Are you sure you want to permanently delete the user '${username}'?`)) return;
     
     try {
-      const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      await fetch(`${backendUrl}/api/admin/users/${userId}`, {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/admin/users/${userId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
-      fetchUsers();
+      if (res.ok) {
+        toast.success(`User '${username}' deleted successfully`);
+        fetchUsers();
+      } else {
+        const data = await res.json();
+        toast.error(data.detail || `Failed to delete user '${username}'`);
+      }
     } catch (e) {
       console.error(e);
+      toast.error('Network error during user deletion');
     }
   };
 

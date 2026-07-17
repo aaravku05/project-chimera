@@ -3,60 +3,76 @@ from typing import AsyncGenerator
 import json
 import asyncio
 import logging
+import os
 
-from fastapi import FastAPI, Depends, Request
+from fastapi import FastAPI, Depends, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.config import settings
 from app.db.database import engine, get_db
-from app.memory import Base, NodeModel, EdgeModel
+from app.memory import Base, NodeModel, EdgeModel, MemoryGraphService
 from app.orchestrator import ChimeraOrchestrator
 from app.models.domain import User
 from app.api.auth_utils import get_current_approved_user
-from app.api import auth, admin
+from app.api import auth, admin, workspaces, sessions
 import time
 from collections import defaultdict
-from fastapi import HTTPException
 from datetime import datetime, timezone
 
-# Simple in-memory RPM tracker: { user_id: [timestamps] }
-user_request_times = defaultdict(list)
-# RPD tracker: { user_id: { "date": "YYYY-MM-DD", "count": 0 } }
-user_daily_counts = defaultdict(lambda: {"date": "", "count": 0})
+from datetime import timedelta
+from sqlalchemy import func, delete
 
-def enforce_rate_limit(user: User):
-    now = time.time()
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+async def enforce_rate_limit(user: User, session: AsyncSession):
+    from app.memory import RateLimitRequestModel
+    
+    now = datetime.now(timezone.utc)
+    one_minute_ago = now - timedelta(minutes=1)
+    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     
     # 1. Check RPD (Requests Per Day)
-    daily_tracker = user_daily_counts[user.id]
-    if daily_tracker["date"] != today_str:
-        daily_tracker["date"] = today_str
-        daily_tracker["count"] = 0
-        
-    if daily_tracker["count"] >= user.rate_limit_rpd:
+    rpd_stmt = select(func.count()).select_from(RateLimitRequestModel).where(
+        RateLimitRequestModel.user_id == user.id,
+        RateLimitRequestModel.timestamp >= start_of_day
+    )
+    rpd_count = await session.scalar(rpd_stmt) or 0
+    
+    if rpd_count >= user.rate_limit_rpd:
         raise HTTPException(
             status_code=429,
             detail=f"Daily limit exceeded. Maximum {user.rate_limit_rpd} requests per day."
         )
         
     # 2. Check RPM (Requests Per Minute)
-    # Filter timestamps older than 60 seconds
-    user_request_times[user.id] = [t for t in user_request_times[user.id] if now - t < 60]
+    rpm_stmt = select(func.count()).select_from(RateLimitRequestModel).where(
+        RateLimitRequestModel.user_id == user.id,
+        RateLimitRequestModel.timestamp >= one_minute_ago
+    )
+    rpm_count = await session.scalar(rpm_stmt) or 0
     
-    if len(user_request_times[user.id]) >= user.rate_limit_rpm:
+    if rpm_count >= user.rate_limit_rpm:
         raise HTTPException(
             status_code=429, 
             detail=f"Rate limit exceeded. Maximum {user.rate_limit_rpm} requests per minute."
         )
         
-    # Register request
-    user_request_times[user.id].append(now)
-    daily_tracker["count"] += 1
+    # 3. Register request
+    new_request = RateLimitRequestModel(user_id=user.id, timestamp=now)
+    session.add(new_request)
+    
+    # 4. Cleanup old records
+    twenty_four_hours_ago = now - timedelta(hours=24)
+    await session.execute(delete(RateLimitRequestModel).where(
+        RateLimitRequestModel.user_id == user.id,
+        RateLimitRequestModel.timestamp < twenty_four_hours_ago
+    ))
+    
+    # Don't commit here, it might interrupt transactions. Just flush or let the calling endpoint commit if necessary.
+    await session.flush()
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
@@ -108,11 +124,39 @@ async def health_check():
 
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(workspaces.router)
+app.include_router(sessions.router)
+
+async def auto_name_session(session_id: str, prompt: str, engine):
+    try:
+        from app.agents import _call_with_retry, FLASH_MODEL
+        from google.genai import types
+        from app.memory import ChatSessionModel
+        from sqlalchemy.ext.asyncio import AsyncSession
+        
+        title = await _call_with_retry(
+            model=FLASH_MODEL,
+            contents=f"Generate a very short 2-4 word title summarizing this user prompt (no quotes): {prompt[:200]}",
+            config=types.GenerateContentConfig(temperature=0.3)
+        )
+        title = title.strip().replace('"', '').replace("Title:", "").strip()
+        
+        async with AsyncSession(engine) as db:
+            stmt = select(ChatSessionModel).where(ChatSessionModel.id == session_id)
+            chat = (await db.execute(stmt)).scalar_one_or_none()
+            if chat:
+                chat.title = title[:100]
+                await db.commit()
+    except Exception as e:
+        logger.warning(f"Auto-name failed: {e}")
 
 # ── Endpoints ─────────────────────────────────────────────────────────
 
 class CognitionRequest(BaseModel):
-    prompt: str
+    prompt: str = Field(..., min_length=1, max_length=4000)
+    session_id: str = Field(...)
+    workspace_id: str = Field(...)
+    use_global_memory: bool = True
 
 
 @app.post("/api/cognition/stream", tags=["cognition"])
@@ -127,32 +171,69 @@ async def cognition_stream(
     Streams SSE with multiplexed meta-events and text chunks.
     Handles client disconnection gracefully.
     """
-    enforce_rate_limit(user)
+    await enforce_rate_limit(user, session)
     
-    orchestrator = ChimeraOrchestrator(db_session=session)
+    from app.memory import ChatSessionModel, ChatMessageModel, WorkspaceMemberModel
+    from app.models.domain import _new_id
+    
+    # 1. Verify access
+    stmt = select(ChatSessionModel).where(ChatSessionModel.id == req.session_id, ChatSessionModel.workspace_id == req.workspace_id)
+    chat = (await session.execute(stmt)).scalar_one_or_none()
+    if not chat:
+        raise HTTPException(status_code=404, detail="Session not found")
+        
+    stmt = select(WorkspaceMemberModel).where(WorkspaceMemberModel.workspace_id == req.workspace_id, WorkspaceMemberModel.user_id == user.id)
+    if not (await session.execute(stmt)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Not a member of this workspace")
+
+    # 2. Fetch history
+    stmt = select(ChatMessageModel).where(ChatMessageModel.session_id == req.session_id).order_by(ChatMessageModel.created_at.asc())
+    msgs = (await session.execute(stmt)).scalars().all()
+    history = [{"role": m.role, "content": m.content} for m in msgs]
+
+    # 3. Save user message & trigger auto-name
+    user_msg = ChatMessageModel(id=_new_id(), session_id=req.session_id, role="user", content=req.prompt)
+    session.add(user_msg)
+    await session.commit()
+    
+    if len(msgs) == 0:
+        asyncio.create_task(auto_name_session(req.session_id, req.prompt, engine))
+        
+    orchestrator = ChimeraOrchestrator(db_session=session, workspace_id=req.workspace_id)
 
     async def sse_generator() -> AsyncGenerator[str, None]:
+        final_synthesis = ""
+        current_phase = ""
         try:
-            async for chunk_json in orchestrator.run_pipeline(req.prompt):
+            async for chunk_json in orchestrator.run_pipeline(req.prompt, history, req.use_global_memory):
                 if await request.is_disconnected():
                     break
 
                 data = json.loads(chunk_json)
                 if "phase" in data:
-                    payload = {"type": "meta", "phase": data["phase"]}
+                    current_phase = data["phase"]
+                    payload = {"type": "meta", "phase": current_phase}
                 elif "chunk" in data:
+                    if current_phase == "EXECUTIVE_SYNTHESIS" or current_phase == "":
+                        final_synthesis += data["chunk"]
                     payload = {"type": "chunk", "text": data["chunk"]}
                 else:
                     payload = data
 
                 yield f"data: {json.dumps(payload)}\n\n"
+                
+            # Stream completed successfully, save AI response
+            if final_synthesis:
+                ai_msg = ChatMessageModel(id=_new_id(), session_id=req.session_id, role="assistant", content=final_synthesis)
+                session.add(ai_msg)
+                await session.commit()
+                
         except asyncio.CancelledError:
             pass
         except Exception as e:
             import traceback
-            error_msg = (
-                f"\n\n**BACKEND ERROR:**\n```\n{traceback.format_exc()}\n```\n"
-            )
+            logger.error(f"[Chimera Pipeline] Error: {traceback.format_exc()}")
+            error_msg = "An error occurred while processing your request. Please try again."
             yield f"data: {json.dumps({'type': 'chunk', 'text': error_msg})}\n\n"
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
@@ -160,15 +241,23 @@ async def cognition_stream(
 
 @app.get("/api/memory/graph", tags=["memory"])
 async def get_memory_graph(
+    workspace_id: str,
     session: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_approved_user)
 ):
-    """Returns recent nodes and edges for the MindView sidebar."""
-    stmt_nodes = select(NodeModel).order_by(NodeModel.created_at.desc()).limit(100)
+    """Returns recent nodes and edges for the MindView sidebar for a specific workspace."""
+    from app.memory import WorkspaceMemberModel
+    
+    # Verify access to the workspace
+    stmt = select(WorkspaceMemberModel).where(WorkspaceMemberModel.workspace_id == workspace_id, WorkspaceMemberModel.user_id == user.id)
+    if not (await session.execute(stmt)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Not a member of this workspace")
+
+    stmt_nodes = select(NodeModel).where(NodeModel.workspace_id == workspace_id).order_by(NodeModel.created_at.desc()).limit(100)
     result_nodes = await session.execute(stmt_nodes)
     nodes = result_nodes.scalars().all()
 
-    stmt_edges = select(EdgeModel).order_by(EdgeModel.created_at.desc()).limit(100)
+    stmt_edges = select(EdgeModel).where(EdgeModel.workspace_id == workspace_id).order_by(EdgeModel.created_at.desc()).limit(100)
     result_edges = await session.execute(stmt_edges)
     edges = result_edges.scalars().all()
 
@@ -176,3 +265,42 @@ async def get_memory_graph(
         "nodes": [n.to_domain().model_dump() for n in nodes],
         "edges": [e.to_domain().model_dump() for e in edges],
     }
+
+@app.delete("/api/memory/graph/{node_id}", tags=["memory"])
+async def delete_memory_node(
+    node_id: str,
+    session: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_approved_user)
+):
+    """Deletes a node and its connected edges from the memory graph."""
+    from app.memory import WorkspaceMemberModel
+    
+    # 1. Fetch the node to determine its workspace
+    stmt_node = select(NodeModel).where(NodeModel.id == node_id)
+    node = (await session.execute(stmt_node)).scalar_one_or_none()
+    if not node:
+        raise HTTPException(status_code=404, detail="Node not found")
+        
+    # 2. Verify access to the workspace
+    stmt_member = select(WorkspaceMemberModel).where(WorkspaceMemberModel.workspace_id == node.workspace_id, WorkspaceMemberModel.user_id == user.id)
+    if not (await session.execute(stmt_member)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Not a member of the workspace containing this node")
+
+    service = MemoryGraphService(session)
+    success = await service.delete_concept(node_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Node not found")
+    return {"status": "ok"}
+
+# ── Mount Frontend ──────────────────────────────────────────────────
+frontend_dist = os.path.join(os.path.dirname(__file__), "../../frontend/dist")
+
+if os.path.isdir(frontend_dist):
+    app.mount("/assets", StaticFiles(directory=os.path.join(frontend_dist, "assets")), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_frontend(full_path: str):
+        file_path = os.path.join(frontend_dist, full_path)
+        if os.path.isfile(file_path):
+            return FileResponse(file_path)
+        return FileResponse(os.path.join(frontend_dist, "index.html"))

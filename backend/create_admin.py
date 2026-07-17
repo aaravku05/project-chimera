@@ -1,10 +1,19 @@
 import asyncio
+import os
+import sys
 import bcrypt
 from app.db.database import engine, async_session_factory
-from app.memory import UserModel, Base
-from app.models.domain import UserRole, _new_id
+from app.memory import UserModel, WorkspaceModel, WorkspaceMemberModel, Base
+from app.models.domain import UserRole, WorkspaceRole, _new_id
 
 async def create_admin():
+    # Safety gate: require explicit opt-in via environment variable
+    if os.environ.get("CHIMERA_ALLOW_ADMIN_CREATION") != "true":
+        print("⚠️  Admin creation is disabled.")
+        print("   Set CHIMERA_ALLOW_ADMIN_CREATION=true to enable.")
+        print("   Example: set CHIMERA_ALLOW_ADMIN_CREATION=true && python create_admin.py")
+        sys.exit(1)
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         
@@ -37,6 +46,12 @@ async def create_admin():
             rate_limit_rpd=5000  # High limit for admins
         )
         session.add(admin_user)
+        
+        ws = WorkspaceModel(id=_new_id(), name=f"{username}'s Workspace", owner_id=admin_user.id)
+        member = WorkspaceMemberModel(workspace_id=ws.id, user_id=admin_user.id, role=WorkspaceRole.ADMIN)
+        session.add(ws)
+        session.add(member)
+        
         await session.commit()
         print(f"Admin user '{username}' created successfully!")
 

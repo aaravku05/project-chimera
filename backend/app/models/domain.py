@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +73,12 @@ class UserRole(str, Enum):
     USER = "user"
 
 
+class WorkspaceRole(str, Enum):
+    """Roles within a collaborative workspace."""
+    ADMIN = "admin"
+    MEMBER = "member"
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -99,6 +105,7 @@ class GraphNode(BaseModel):
     """
 
     id: str = Field(default_factory=_new_id, description="Unique node identifier.")
+    workspace_id: str = Field(..., description="ID of the workspace this node belongs to.")
     label: str = Field(..., min_length=1, max_length=256, description="Human-readable label.")
     node_type: NodeType = Field(default=NodeType.CONCEPT, description="Semantic category.")
     content: str = Field(default="", description="Full textual content of this node.")
@@ -123,6 +130,7 @@ class GraphEdge(BaseModel):
     """
 
     id: str = Field(default_factory=_new_id, description="Unique edge identifier.")
+    workspace_id: str = Field(..., description="ID of the workspace this edge belongs to.")
     source_id: str = Field(..., description="ID of the source GraphNode.")
     target_id: str = Field(..., description="ID of the target GraphNode.")
     relation: EdgeRelation = Field(default=EdgeRelation.RELATES_TO, description="Semantic relation type.")
@@ -240,9 +248,56 @@ class User(BaseModel):
 
 class UserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(
+        ..., min_length=8, max_length=128,
+        description="Must be 8+ characters with at least one letter and one number.",
+    )
+
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if not any(char.isalpha() for char in v):
+            raise ValueError('Password must contain at least one letter')
+        if not any(char.isdigit() for char in v):
+            raise ValueError('Password must contain at least one number')
+        return v
 
 
 class Token(BaseModel):
     access_token: str
     token_type: str
+
+
+class Workspace(BaseModel):
+    id: str = Field(default_factory=_new_id)
+    name: str = Field(..., min_length=1, max_length=100)
+    owner_id: str = Field(...)
+    created_at: datetime = Field(default_factory=_utc_now)
+    model_config = {"from_attributes": True}
+
+
+class WorkspaceMember(BaseModel):
+    workspace_id: str = Field(...)
+    user_id: str = Field(...)
+    role: WorkspaceRole = Field(default=WorkspaceRole.MEMBER)
+    joined_at: datetime = Field(default_factory=_utc_now)
+    model_config = {"from_attributes": True}
+
+
+class ChatSession(BaseModel):
+    id: str = Field(default_factory=_new_id)
+    workspace_id: str = Field(...)
+    user_id: str = Field(...)
+    title: str = Field(default="New Chat")
+    created_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
+    model_config = {"from_attributes": True}
+
+
+class ChatMessage(BaseModel):
+    id: str = Field(default_factory=_new_id)
+    session_id: str = Field(...)
+    role: str = Field(...)  # "user" or "assistant"
+    content: str = Field(...)
+    created_at: datetime = Field(default_factory=_utc_now)
+    model_config = {"from_attributes": True}

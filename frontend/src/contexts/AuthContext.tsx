@@ -26,11 +26,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const fetchUser = async () => {
       if (!token) {
+        setUser(null);
         setIsLoading(false);
         return;
       }
+      setIsLoading(true);
       try {
-        const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+        const backendUrl = import.meta.env.VITE_API_URL || '';
         const res = await fetch(`${backendUrl}/api/auth/me`, {
           headers: {
             Authorization: `Bearer ${token}`
@@ -55,6 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = (newToken: string) => {
     localStorage.setItem('token', newToken);
     setToken(newToken);
+    setIsLoading(true);
   };
 
   const logout = () => {

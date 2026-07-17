@@ -27,6 +27,7 @@ from app.agents import (
     FLASH_MODEL,
     classify_prompt,
     run_trivial_response,
+    run_principal_agent,
     run_divergent_agent,
     run_engineer_agent,
     run_contrarian_agent,
@@ -44,8 +45,9 @@ class ChimeraOrchestrator:
     Coordinates sub-agents, writes to the memory graph, and enforces RAM constraints.
     """
 
-    def __init__(self, db_session: Optional[AsyncSession] = None):
+    def __init__(self, db_session: Optional[AsyncSession] = None, workspace_id: Optional[str] = None):
         self.db_session = db_session
+        self.workspace_id = workspace_id
 
     async def _extract_and_store_concepts(self, user_prompt: str, synthesis: str) -> List[GraphNode]:
         """
@@ -62,7 +64,7 @@ class ChimeraOrchestrator:
                 model=FLASH_MODEL,
                 contents=(
                     f"User prompt: {user_prompt}\n\n"
-                    f"AI Synthesis:\n{synthesis[:1500]}\n\n"  # Cap to protect RAM
+                    f"AI Synthesis:\n{synthesis[:1500].rsplit(' ', 1)[0]}\n\n"  # Safely cap to protect RAM
                     "Extract exactly 3-5 key concepts from this. "
                     "Return ONLY a JSON array of objects with 'label' and 'content' fields. "
                     "Labels should be 1-3 words. Content should be a single sentence. "
@@ -90,13 +92,14 @@ class ChimeraOrchestrator:
                 if not label:
                     continue
 
-                node = GraphNode(label=label, content=content)
+                node = GraphNode(workspace_id=self.workspace_id, label=label, content=content)
                 await graph_service.add_concept(node)
                 stored_nodes.append(node)
 
             # Link consecutive concepts
             for i in range(len(stored_nodes) - 1):
                 edge = GraphEdge(
+                    workspace_id=self.workspace_id,
                     source_id=stored_nodes[i].id,
                     target_id=stored_nodes[i + 1].id,
                     relation=EdgeRelation.RELATES_TO,
@@ -112,7 +115,7 @@ class ChimeraOrchestrator:
 
     async def _get_memory_leaps(self) -> List[GraphNode]:
         """Fetch associative leaps from the memory graph for the Divergent Agent."""
-        if not self.db_session:
+        if not self.db_session or not self.workspace_id:
             return []
 
         try:
@@ -121,7 +124,7 @@ class ChimeraOrchestrator:
             # Do 2-3 random walks to gather diverse concepts
             for _ in range(3):
                 # Use a dummy ID to trigger the random fallback
-                leap = await engine.get_associative_leaps("__random__", distraction_probability=0.8)
+                leap = await engine.get_associative_leaps("__random__", self.workspace_id, distraction_probability=0.8)
                 if leap and leap not in leaps:
                     leaps.append(leap)
             return leaps
@@ -132,18 +135,26 @@ class ChimeraOrchestrator:
     async def run_pipeline(
         self,
         user_prompt: str,
+        chat_history: list[dict] = None,
+        use_global_memory: bool = True,
     ) -> AsyncGenerator[str, None]:
         """
-        Executes the cognitive pipeline sequentially as a state machine.
+        Executes the cognitive pipeline as a dynamic state machine.
         Yields JSON strings for UI tracking (meta-events and text chunks).
-
-        Smart routing:
-          - Trivial prompts (greetings) -> single lightweight response
-          - Creative prompts -> full 4-agent pipeline with memory integration
         """
-
         # ── SMART ROUTING ──
-        prompt_type = classify_prompt(user_prompt)
+        chat_history = chat_history or []
+        truncated_history = []
+        for msg in chat_history[-10:]:
+            content = msg.get('content', '')
+            truncated_history.append({'role': msg.get('role', 'user'), 'content': content})
+            
+        prompt_type = await classify_prompt(user_prompt)
+
+        if prompt_type == "technical":
+            t_div, t_eng, t_con, t_exec = 0.5, 0.1, 0.3, 0.2
+        else:
+            t_div, t_eng, t_con, t_exec = 0.99, 0.4, 0.7, 0.5
 
         if prompt_type == "trivial":
             yield json.dumps({"phase": "EXECUTIVE_SYNTHESIS"})
@@ -151,43 +162,75 @@ class ChimeraOrchestrator:
             yield json.dumps({"chunk": response})
             return
 
-        # ── FULL COGNITIVE PIPELINE ──
+        # Fetch associative leaps from memory graph (if enabled)
+        associative_leaps = await self._get_memory_leaps() if use_global_memory else []
 
-        # Fetch associative leaps from memory graph
-        associative_leaps = await self._get_memory_leaps()
-
-        # ── 1. DIVERGENT EXPLORATION ──
-        yield json.dumps({"phase": "DIVERGENT_EXPLORATION"})
-        divergent_output = await run_divergent_agent(user_prompt, associative_leaps)
-        await asyncio.sleep(1.5)  # Throttle for free tier rate limits
-
-        # ── 2. ENGINEERING STRUCTURING ──
-        yield json.dumps({"phase": "ENGINEERING_STRUCTURING"})
-        engineer_output = await run_engineer_agent(user_prompt, divergent_output)
+        # ── 1. PRINCIPAL NODE (Meta-Reasoning) ──
+        yield json.dumps({"phase": "PRINCIPAL_ANALYSIS"})
+        principal_output = await run_principal_agent(user_prompt)
         await asyncio.sleep(1.5)
+        
+        true_objective = principal_output
 
-        # ── 3. CONTRARIAN DEBATE ──
-        yield json.dumps({"phase": "CONTRARIAN_DEBATE"})
-        contrarian_output = await run_contrarian_agent(user_prompt, engineer_output)
-        await asyncio.sleep(1.5)
+        # ── STATE MACHINE (The Graph) ──
+        max_iterations = 3
+        iteration = 0
+        
+        while iteration < max_iterations:
+            iteration += 1
+            
+            # ── 2. DIVERGENT EXPLORATION ──
+            yield json.dumps({"phase": f"DIVERGENT_EXPLORATION_V{iteration}"})
+            divergent_output = await run_divergent_agent(true_objective, associative_leaps, truncated_history, temperature=t_div)
+            await asyncio.sleep(1.5)
 
-        # ── 4. EXECUTIVE SYNTHESIS ──
+            # ── 3. ARCHITECT STRUCTURING ──
+            yield json.dumps({"phase": f"ENGINEERING_STRUCTURING_V{iteration}"})
+            engineer_output = await run_engineer_agent(true_objective, divergent_output, truncated_history, temperature=t_eng)
+            await asyncio.sleep(1.5)
+
+            # ── 4. RED TEAM ATTACK ──
+            yield json.dumps({"phase": f"CONTRARIAN_DEBATE_V{iteration}"})
+            contrarian_output = await run_contrarian_agent(true_objective, engineer_output, divergent_output, truncated_history, temperature=t_con)
+            await asyncio.sleep(1.5)
+            
+            # ── 5. EXECUTIVE ROUTING (Decision Engine) ──
+            yield json.dumps({"phase": f"EXECUTIVE_EVALUATION_V{iteration}"})
+            
+            if '"status": "FATAL"' in contrarian_output or '"status":"FATAL"' in contrarian_output:
+                logger.info(f"[Chimera Iteration] Red Team found FATAL flaw on iteration {iteration}. Looping.")
+                true_objective = f"PREVIOUS FAILURE:\n{contrarian_output}\n\nORIGINAL OBJECTIVE:\n{principal_output}\n\nFix the fundamental flaws in your next approach."
+                if iteration >= max_iterations:
+                    break
+                continue
+            else:
+                break
+
+        # ── 6. EXECUTIVE SYNTHESIS ──
         yield json.dumps({"phase": "EXECUTIVE_SYNTHESIS"})
 
         system_instruction = (
-            "You are the Executive Function of the AI Cognition OS (Project Chimera). "
-            "You synthesize outputs from three cognitive sub-agents into a final response.\n\n"
-            "CRITICAL ANTI-HALLUCINATION RULES:\n"
-            "1. NEVER present theoretical or hallucinated concepts as real software or hardware.\n"
-            "2. Clearly label any speculative Divergent ideas as 'Theoretical' or 'Future State'.\n"
-            "3. Ground the final implementation steps ONLY in factual, existing technologies as vetted by the Engineer and Contrarian.\n"
-            "4. Produce a polished, professional Markdown response that DIRECTLY answers the user's challenge.\n"
-            "5. Keep the total response under 500 words — quality over quantity. Use headers (##) and bullet points.\n"
-            "6. Start with a 1-sentence executive summary. End with 2-3 concrete, realistic next steps."
+            "MISSION\n"
+            "You are the Executive Node of the AI Cognition OS (Project Chimera). Your job is NOT to summarize. Your job is to make the final executive decision. The Divergent explores. The Architect structures. The Red Team attacks. You decide.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. DECISION MAKING: When conflicts occur between the nodes, choose the stronger argument, explain why, discard weak proposals, and merge compatible ideas.\n"
+            "2. SYNTHESIS: Produce ONE coherent, CTO-level strategy and final technical blueprint.\n"
+            "3. INTEGRATION: Natively incorporate the exact code fixes and mathematical realities provided by the Red Team into the Architect's plan.\n"
+            "4. REALITY CHECK: If the Red Team proved the user's premise is impossible, you must honestly state why it will fail, and present the compromised alternative.\n\n"
+            "FORBIDDEN\n"
+            "- SYNTHESIS BOT: Never merely concatenate outputs. Think independently.\n"
+            "- HALLUCINATION: NEVER present theoretical or hallucinated concepts as real software or hardware. Clearly label speculative ideas as 'Theoretical'.\n"
+            "- LOSS OF DEPTH: Do NOT summarize or delete technical depth. Be as incredibly detailed as the sub-agents were.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Produce a massive, polished, professional Markdown response detailing the final decision, strategy, and comprehensive technical blueprint."
         )
 
+        history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in truncated_history])
+        
         full_synthesis_prompt = (
-            f"USER'S ORIGINAL CHALLENGE: {user_prompt}\n\n"
+            f"CONVERSATION HISTORY:\n{history_context}\n\n"
+            f"USER'S LATEST CHALLENGE: {user_prompt}\n\n"
+            f"--- PRINCIPAL NODE REFRAMING ---\n{principal_output}\n\n"
             f"--- DIVERGENT IDEAS ---\n{divergent_output}\n\n"
             f"--- ENGINEER'S PLAN ---\n{engineer_output}\n\n"
             f"--- CONTRARIAN'S WARNINGS ---\n{contrarian_output}\n"
@@ -199,29 +242,24 @@ class ChimeraOrchestrator:
         del contrarian_output
         gc.collect()
 
-        # Generate the final synthesis (Non-streaming to bypass silent network hangs)
         synthesis_text = ""
         try:
             synthesis_text = await _call_with_retry(
                 model=PRO_MODEL,
                 contents=full_synthesis_prompt,
                 config=types.GenerateContentConfig(
-                    temperature=0.4,
+                    temperature=t_exec,
                     system_instruction=system_instruction,
                 ),
             )
-            # Yield the entire block at once
             yield json.dumps({"chunk": synthesis_text})
         except Exception as e:
             logger.error(f"[Chimera Synthesis] Fatal Error: {e}")
             raise
 
-        # ── MEMORY GRAPH UPDATE ──
-        # Extract concepts from the synthesis and store them for future runs
         if synthesis_text:
             await self._extract_and_store_concepts(user_prompt, synthesis_text)
 
-        # Final GC
         del full_synthesis_prompt
         del synthesis_text
         gc.collect()

@@ -60,10 +60,53 @@ async def delete_user(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(get_current_admin_user)
 ):
-    from sqlalchemy import delete
-    stmt = delete(UserModel).where(UserModel.id == user_id)
+    from sqlalchemy import delete as sa_delete
+    from app.memory import (
+        WorkspaceModel, WorkspaceMemberModel, ChatSessionModel,
+        ChatMessageModel, NodeModel, EdgeModel
+    )
+    
+    # Prevent admin from deleting themselves
+    if user_id == admin.id:
+        raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
+    
+    # 1. Clean up all sessions and messages created by this user across any workspace
+    all_sess_ids_stmt = select(ChatSessionModel.id).where(ChatSessionModel.user_id == user_id)
+    all_sess_ids = [row[0] for row in (await session.execute(all_sess_ids_stmt)).all()]
+    if all_sess_ids:
+        # Delete messages belonging to those sessions
+        await session.execute(sa_delete(ChatMessageModel).where(ChatMessageModel.session_id.in_(all_sess_ids)))
+        # Delete sessions themselves
+        await session.execute(sa_delete(ChatSessionModel).where(ChatSessionModel.id.in_(all_sess_ids)))
+    
+    # 2. Find all workspaces OWNED by this user
+    owned_ws_stmt = select(WorkspaceModel.id).where(WorkspaceModel.owner_id == user_id)
+    owned_ws_ids = [row[0] for row in (await session.execute(owned_ws_stmt)).all()]
+    
+    for ws_id in owned_ws_ids:
+        # Delete any other sessions/messages in these workspaces (e.g., created by other members)
+        sess_ids_stmt = select(ChatSessionModel.id).where(ChatSessionModel.workspace_id == ws_id)
+        sess_ids = [row[0] for row in (await session.execute(sess_ids_stmt)).all()]
+        if sess_ids:
+            await session.execute(sa_delete(ChatMessageModel).where(ChatMessageModel.session_id.in_(sess_ids)))
+            await session.execute(sa_delete(ChatSessionModel).where(ChatSessionModel.id.in_(sess_ids)))
+            
+        await session.execute(sa_delete(EdgeModel).where(EdgeModel.workspace_id == ws_id))
+        await session.execute(sa_delete(NodeModel).where(NodeModel.workspace_id == ws_id))
+        await session.execute(sa_delete(WorkspaceMemberModel).where(WorkspaceMemberModel.workspace_id == ws_id))
+    
+    # Delete owned workspaces
+    if owned_ws_ids:
+        await session.execute(sa_delete(WorkspaceModel).where(WorkspaceModel.owner_id == user_id))
+    
+    # 3. Remove user from any workspaces they are a member of (but don't own)
+    await session.execute(sa_delete(WorkspaceMemberModel).where(WorkspaceMemberModel.user_id == user_id))
+    
+    # 4. Delete the user
+    stmt = sa_delete(UserModel).where(UserModel.id == user_id)
     result = await session.execute(stmt)
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="User not found")
+        
     await session.commit()
-    return {"status": "success", "message": "User deleted"}
+    return {"status": "success", "message": "User and all associated data deleted"}

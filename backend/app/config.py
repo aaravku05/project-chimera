@@ -6,6 +6,8 @@ All memory-sensitive defaults are tuned for 8 GB RAM systems.
 Supports both SQLite (local dev) and PostgreSQL (Supabase production).
 """
 
+import secrets
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +22,14 @@ class Settings(BaseSettings):
     app_name: str = "Project Chimera"
     debug: bool = False
     log_level: str = "INFO"
+
+    # ── Tier Limits ────────────────────────────────────────────────────
+    TIER_LIMITS: dict = {
+        "free": {"rpd": 3, "rpm": 1, "max_nodes": 0, "agents": 2},
+        "welcome": {"rpd": 30, "rpm": 2, "max_nodes": 75, "agents": 4},
+        "pro": {"rpd": 150, "rpm": 5, "max_nodes": 500, "agents": 4},
+        "ultra": {"rpd": 999999, "rpm": 15, "max_nodes": -1, "agents": 4}
+    }
 
     # ── Database ───────────────────────────────────────────────────────
     # Local dev: sqlite+aiosqlite:///./chimera.db
@@ -65,11 +75,11 @@ class Settings(BaseSettings):
 
     # ── Authentication ─────────────────────────────────────────────────
     jwt_secret_key: str = Field(
-        default="09d25e094faa6ca2556c818166b7a9563b93f7099f6f0f4caa6cf63b88e8d3e7",
-        description="Secret key to sign JWTs (override in production!).",
+        default_factory=lambda: secrets.token_hex(32),
+        description="Secret key to sign JWTs. Set CHIMERA_JWT_SECRET_KEY in production!",
     )
     jwt_algorithm: str = Field(default="HS256")
-    jwt_access_token_expire_minutes: int = Field(default=60 * 24 * 7) # 1 week
+    jwt_access_token_expire_minutes: int = Field(default=60 * 24 * 7)  # 1 week
 
     # ── Paths ──────────────────────────────────────────────────────────
     project_root: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent)
@@ -83,3 +93,11 @@ class Settings(BaseSettings):
 
 # Singleton
 settings = Settings()
+
+# Warn if JWT secret was auto-generated (not set in .env)
+_config_logger = logging.getLogger(__name__)
+if "CHIMERA_JWT_SECRET_KEY" not in __import__("os").environ:
+    _config_logger.warning(
+        "[Chimera] CHIMERA_JWT_SECRET_KEY not set — using auto-generated secret. "
+        "All tokens will be invalidated on server restart. Set it in .env for production!"
+    )

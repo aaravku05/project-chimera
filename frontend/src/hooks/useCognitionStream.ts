@@ -1,15 +1,16 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { useWorkspaces } from '../contexts/WorkspaceContext';
 
-export type CognitionPhase = 
-  | 'IDLE' 
-  | 'DIVERGENT_EXPLORATION' 
-  | 'ENGINEERING_STRUCTURING' 
-  | 'CONTRARIAN_DEBATE' 
-  | 'EXECUTIVE_SYNTHESIS' 
-  | 'COMPLETED' 
-  | 'ERROR';
+export type CognitionPhase = string;
+
+export interface Message {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 export function useCognitionStream() {
+  const { activeWorkspaceId, activeSessionId, createSession, setActiveSessionId } = useWorkspaces();
+  const [messages, setMessages] = useState<Message[]>([]);
   const [phase, setPhase] = useState<CognitionPhase>('IDLE');
   const [markdown, setMarkdown] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -29,14 +30,52 @@ export function useCognitionStream() {
     flushTimeoutRef.current = null;
   }, []);
 
-  const streamPrompt = async (prompt: string) => {
+  useEffect(() => {
+    if (!activeSessionId) {
+      setMessages([]);
+      return;
+    }
+    const fetchMessages = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const backendUrl = import.meta.env.VITE_API_URL || '';
+        const res = await fetch(`${backendUrl}/api/sessions/${activeSessionId}/messages`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setMessages(data);
+        }
+      } catch (e) {
+        console.error("Failed to load session messages", e);
+      }
+    };
+    fetchMessages();
+  }, [activeSessionId]);
+
+  const streamPrompt = async (prompt: string, useGlobalMemory: boolean = true) => {
     setIsProcessing(true);
     setPhase('DIVERGENT_EXPLORATION');
     setMarkdown('');
     rawMarkdownRef.current = '';
     pendingBufferRef.current = '';
+    
+    let targetSessionId = activeSessionId;
+    if (!targetSessionId) {
+      const newSession = await createSession();
+      if (!newSession) {
+        setPhase('ERROR');
+        setIsProcessing(false);
+        return;
+      }
+      targetSessionId = newSession.id;
+    }
+
     try {
-      const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Add user message immediately for optimistic UI
+      setMessages(prev => [...prev, { role: 'user', content: prompt }]);
+      
+      const backendUrl = import.meta.env.VITE_API_URL || '';
       const token = localStorage.getItem('token');
       const response = await fetch(`${backendUrl}/api/cognition/stream`, {
         method: 'POST',
@@ -44,7 +83,12 @@ export function useCognitionStream() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ 
+          prompt, 
+          session_id: targetSessionId,
+          workspace_id: activeWorkspaceId,
+          use_global_memory: useGlobalMemory 
+        }),
       });
 
       if (response.status === 429) {
@@ -106,9 +150,17 @@ export function useCognitionStream() {
         }
       }
       
-      // Final flush
+      // Ensure the very last chunk is flushed
       flushBuffer();
       setPhase('COMPLETED');
+      setIsProcessing(false);
+      
+      // Push the final markdown into the messages array and clear the streaming markdown
+      const finalContent = rawMarkdownRef.current;
+      setMessages(prev => [...prev, { role: 'assistant', content: finalContent }]);
+      setMarkdown('');
+      rawMarkdownRef.current = '';
+
     } catch (error) {
       console.error("Cognition Stream Error:", error);
       setPhase('ERROR');
@@ -117,10 +169,13 @@ export function useCognitionStream() {
     }
   };
 
-  return {
-    phase,
-    markdown,
-    isProcessing,
-    streamPrompt
+  const clearMessages = () => {
+    setActiveSessionId(null);
+    setMessages([]);
+    setMarkdown('');
+    rawMarkdownRef.current = '';
+    setPhase('IDLE');
   };
+
+  return { messages, phase, markdown, isProcessing, streamPrompt, clearMessages };
 }
