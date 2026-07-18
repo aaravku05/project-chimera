@@ -1,29 +1,51 @@
-# Project Chimera: User Handbook
+# Project Chimera: The Official User Guide
 
-Welcome to **Project Chimera**, an AI Cognition Operating System built to replicate human-like creative problem solving, hyper-focus, and adversarial reasoning.
+## 1. What is Chimera?
+Chimera is **not** a chatbot. It is a highly opinionated, multi-agent Artificial Intelligence Operating System designed for executive-level decision making and complex systems architecture. 
 
-## What is Project Chimera?
-Unlike standard AI models (like ChatGPT or Claude) that simply guess the next most statistically likely word to answer your question, Chimera is a **Multi-Agent Swarm**. It doesn't just answer; it debates, hallucinates, engineers, and synthesizes. It is a simulated "brain" sitting on your computer.
+Unlike standard AI models (like ChatGPT or Claude) that read your prompt and instantly output a "best guess" response, Chimera operates on a **rigorous cognitive state machine**. When you submit a prompt, Chimera spends up to 13 distinct API calls arguing with itself. It brainstorms, engineers a solution, ruthlessly attacks its own solution for flaws, and forces a rewrite if the system fails its own internal QA.
 
-## Why is it Better Than Generic Models?
-1. **It Thinks Before It Speaks:** Instead of spitting out the first generic answer, Chimera forces your prompt through a 4-step debate pipeline.
-2. **It Has ADHD (By Design):** Standard models are boring and predictable. Chimera uses a "Divergent Agent" programmed to find bizarre, cross-domain analogies (e.g., biology, quantum physics, historical events) to give you wildly original ideas.
-3. **It Red-Teams Itself:** It employs an internal "Contrarian Agent" that attacks its own ideas for flaws, security vulnerabilities, and scalability issues before you even see them.
-4. **Persistent Global Memory:** Unlike standard models that suffer from "amnesia" when you start a new chat, Chimera uses a persistent, SQLite-backed Memory Graph. It remembers concepts from yesterday and can spontaneously inject them into your ideas today.
+The result is computationally heavy, slower to generate, but mathematically and structurally bulletproof.
 
-## What to Expect
-When you type a prompt into the Chat Console, you will see the **Mind View** (on the right side of the screen) light up. 
-- You will see the AI explicitly transition through states: Awaiting Directive → Divergent Exploration → Engineering Structuring → Contrarian Debate → Executive Synthesis.
-- You will see text streaming in as Markdown, representing the final "Executive" output.
-- You will notice that ideas are highly technical, dense, and pragmatic.
+---
 
-## How to Use It
-1. **Give it Open-Ended Directives:** Don't ask it simple trivia. Ask it things like, *"Give me a high-velocity startup idea for the gig economy,"* or *"Architect a secure login flow."*
-2. **Use the Global Memory Toggle (The Brain Icon):**
-   - **ON (Glowing):** Chimera will pull concepts from your past conversations to fuel its divergence. Use this when you want crazy, cross-domain inspiration.
-   - **OFF (Dimmed):** Chimera ignores its global memory and focuses *only* on the current conversation. Use this for clean, focused, professional work.
-3. **Prune Your Memory Graph:** In the right sidebar, you'll see `#Tags` representing your persistent memory. Hover over them and click the `×` to delete them if you want the AI to stop fixating on certain past concepts.
-4. **Clear Memory Button:** Use the Eraser icon in the top header to wipe the current chat history off your screen and start a fresh context block.
+## 2. What is Chimera Meant For?
+Chimera is designed for high-stakes, high-complexity tasks where failure is unacceptable. 
 
-***
-*Designed and built by Aarav Kumar.*
+**✅ Perfect Use Cases:**
+*   **Systems Architecture:** Designing databases, cloud infrastructure, or API schemas.
+*   **Business Strategy:** Evaluating the legal, financial, and technical risks of a new product launch.
+*   **Complex Problem Solving:** Debugging systemic failures in large codebases.
+*   **Creative Engineering:** Brainstorming completely novel approaches to existing industry bottlenecks.
+
+**❌ What NOT to use Chimera for:**
+*   **Trivial Questions:** Asking "How do I make tea?" or "What is the capital of France?" will trigger the massive cognitive engine to over-engineer a simple factual response (e.g., designing a thermodynamic vacuum extraction system for your tea).
+*   **Instant Answers:** Chimera takes time to "think." If you need an answer in 1 second, use a standard AI.
+
+---
+
+## 3. How to Use Chimera (What to Ask)
+
+Because Chimera features a built-in **Principal Agent** (an automated Prompt Engineer that reframes your requests to prevent the "XY Problem"), you do not need to be a master prompt engineer to get good results. However, giving Chimera proper constraints yields the best outcomes.
+
+### The "Bad" Prompt (Too Simple)
+> *"Write a Python script to scrape a website."*
+**Why it’s bad:** It lacks context. Chimera will aggressively over-engineer the solution because it has to guess your scaling limits, budget, and target.
+
+### The "Good" Prompt (Context & Constraints)
+> *"I need to extract price data from 3 competitor e-commerce sites daily. The sites use dynamic React rendering and aggressive Cloudflare rate-limiting. Design a scalable, stealthy architecture to accomplish this on a budget of $50/month, and provide the Python code for the primary ingestion node."*
+**Why it’s good:** You provided the goal, the technical constraints, and the budget. The **Red Team** agent will actively hunt for flaws in the scraping architecture specifically based on that $50 limit and Cloudflare bypass.
+
+---
+
+## 4. Understanding the Output
+When you submit a prompt, you will see Chimera's brain working in real-time. Do not panic if the agents argue with each other; this is by design.
+
+1.  **The Principal:** You will see this agent rewrite your initial prompt into a stricter "True Objective."
+2.  **The Divergent:** You will see wild, lateral ideas pulled from the Memory Graph.
+3.  **The Architect:** You will see pragmatic blueprints.
+4.  **The Red Team:** You might see the Red Team output a **FATAL** status. If this happens, the system will pause and loop back to the Divergent agent to rewrite the architecture. This is Chimera successfully preventing a failure.
+5.  **The Executive Decision:** The final output you read. This is the only response you need to act on; everything prior was internal debate.
+
+---
+*Generated for Project Chimera by the Antigravity System.*

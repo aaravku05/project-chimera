@@ -27,6 +27,7 @@ from app.agents import (
     FLASH_MODEL,
     classify_prompt,
     run_trivial_response,
+    run_simple_response,
     run_principal_agent,
     run_divergent_agent,
     run_engineer_agent,
@@ -124,7 +125,7 @@ class ChimeraOrchestrator:
             # Do 2-3 random walks to gather diverse concepts
             for _ in range(3):
                 # Use a dummy ID to trigger the random fallback
-                leap = await engine.get_associative_leaps("__random__", self.workspace_id, distraction_probability=0.8)
+                leap = await engine.get_associative_leaps("__random__", self.workspace_id, distraction_probability=0.5)
                 if leap and leap not in leaps:
                     leaps.append(leap)
             return leaps
@@ -162,7 +163,14 @@ class ChimeraOrchestrator:
             yield json.dumps({"chunk": response})
             return
 
+        if prompt_type == "simple":
+            yield json.dumps({"phase": "EXECUTIVE_SYNTHESIS"})
+            response = await run_simple_response(user_prompt)
+            yield json.dumps({"chunk": response})
+            return
+
         # Fetch associative leaps from memory graph (if enabled)
+        yield json.dumps({"phase": "ARCHIVIST_RETRIEVAL"})
         associative_leaps = await self._get_memory_leaps() if use_global_memory else []
 
         # ── 1. PRINCIPAL NODE (Meta-Reasoning) ──

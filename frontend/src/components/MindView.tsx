@@ -57,7 +57,7 @@ export const MindView: FC<MindViewProps> = ({ currentPhase, isOpen, onClose }) =
   };
 
   const isPrincipal = currentPhase.startsWith('PRINCIPAL_ANALYSIS');
-  const isArchivist = currentPhase.startsWith('PRINCIPAL_ANALYSIS') || currentPhase.startsWith('DIVERGENT'); // Keep active while fetching
+  const isArchivist = currentPhase.startsWith('ARCHIVIST_RETRIEVAL');
   const isDiverging = currentPhase.startsWith('DIVERGENT_EXPLORATION');
   const isStructuring = currentPhase.startsWith('ENGINEERING_STRUCTURING');
   const isDebating = currentPhase.startsWith('CONTRARIAN_DEBATE');

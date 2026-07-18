@@ -59,11 +59,13 @@ async def classify_prompt(prompt: str) -> str:
         return "trivial"
 
     system_instruction = (
-        "Classify the following user prompt into exactly one of these two categories: "
+        "Classify the following user prompt into exactly one of these three categories: "
+        "'simple' (everyday questions with straightforward answers: recipes, definitions, factual lookups, common knowledge, how-to guides for daily tasks, general knowledge questions) or "
         "'technical' (asking for math, code, programming, algorithms, system architecture, factual engineering, objective tasks) or "
-        "'creative' (asking for new ideas, brainstorming, open-ended strategy, marketing, writing, conceptual design). "
+        "'creative' (asking for new ideas, brainstorming, open-ended strategy, marketing, writing, conceptual design, complex problem-solving). "
+        "If the prompt is a mundane, everyday question that any person could answer simply, classify as 'simple'. "
         "If the prompt requires invention, judgement, strategy or multiple valid solutions, classify as 'creative'. "
-        "If it has a single objectively correct answer or implementation, classify as 'technical'. "
+        "If it has a single objectively correct technical answer or implementation, classify as 'technical'. "
         "Return ONLY the single word."
     )
     
@@ -77,6 +79,8 @@ async def classify_prompt(prompt: str) -> str:
             ),
         )
         cat = classification.strip().lower()
+        if "simple" in cat:
+            return "simple"
         if "technical" in cat:
             return "technical"
         return "creative"
@@ -153,6 +157,37 @@ async def run_trivial_response(prompt: str) -> str:
     return await _call_with_retry(
         model=FLASH_MODEL,
         contents=f"User says: {prompt}",
+        config=types.GenerateContentConfig(
+            temperature=0.5,
+            system_instruction=system_instruction,
+        ),
+    )
+
+
+async def run_simple_response(prompt: str) -> str:
+    """
+    Handles simple, mundane prompts (recipes, definitions, everyday how-tos)
+    with a single lightweight API call. Gives a direct, helpful answer
+    without triggering the full multi-agent cognitive pipeline.
+    """
+    system_instruction = (
+        "MISSION\n"
+        "You are Chimera, an advanced AI Cognition OS. The user has asked a simple, everyday question. Answer it directly and helpfully.\n\n"
+        "RESPONSIBILITIES\n"
+        "1. Provide a clear, concise, and accurate answer to the user's question.\n"
+        "2. Be warm and helpful. Use a natural, conversational tone.\n"
+        "3. Keep it practical — give actionable steps if it's a how-to question.\n\n"
+        "FORBIDDEN\n"
+        "- Do NOT over-engineer the answer. No system architecture, no thermal protocols, no lab-grade specifications.\n"
+        "- Do NOT mention your multi-agent pipeline or internal architecture.\n"
+        "- Do NOT use excessive markdown headers or corporate jargon.\n\n"
+        "OUTPUT CONTRACT\n"
+        "Return a helpful, human-friendly response. Use markdown formatting sparingly and only when it aids readability (e.g., numbered steps for a recipe)."
+    )
+
+    return await _call_with_retry(
+        model=FLASH_MODEL,
+        contents=f"User asks: {prompt}",
         config=types.GenerateContentConfig(
             temperature=0.5,
             system_instruction=system_instruction,
