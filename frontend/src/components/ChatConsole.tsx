@@ -74,6 +74,9 @@ export const ChatConsole: React.FC = () => {
     if (phase.startsWith('PRINCIPAL_ANALYSIS')) {
       return { text: 'Principal phase active: Reframing objective', color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50' };
     }
+    if (phase.startsWith('ARCHIVIST_RETRIEVAL')) {
+      return { text: 'Archivist phase active: Fetching semantic context', color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900/50' };
+    }
     if (phase.startsWith('DIVERGENT_EXPLORATION')) {
       return { text: 'Divergent phase active: Expanding associations', color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50' };
     }

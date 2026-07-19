@@ -12,6 +12,12 @@ __pycache__/
 venv/
 node_modules/
 dist/
+build/
 .vite/
 *.log
+*.spec
 .DS_Store
+
+# Binaries & temp files
+launcher.exe
+temp.json

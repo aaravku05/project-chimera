@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ChatConsole } from './components/ChatConsole';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthView } from './components/AuthView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { LogOut, ShieldAlert } from 'lucide-react';
@@ -38,7 +39,6 @@ const AuthWrapper = () => {
   return token ? <Navigate to="/" replace /> : <AuthView />;
 };
 
-import { ThemeProvider } from './contexts/ThemeContext';
 
 function App() {
   return (

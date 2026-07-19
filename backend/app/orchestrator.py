@@ -36,6 +36,7 @@ from app.agents import (
 )
 from app.models.domain import GraphNode, GraphEdge, EdgeRelation
 from app.memory import MemoryGraphService, DivergentMemoryEngine
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +177,7 @@ class ChimeraOrchestrator:
         # ── 1. PRINCIPAL NODE (Meta-Reasoning) ──
         yield json.dumps({"phase": "PRINCIPAL_ANALYSIS"})
         principal_output = await run_principal_agent(user_prompt)
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(settings.agent_delay_seconds)
         
         true_objective = principal_output
 
@@ -190,17 +191,17 @@ class ChimeraOrchestrator:
             # ── 2. DIVERGENT EXPLORATION ──
             yield json.dumps({"phase": f"DIVERGENT_EXPLORATION_V{iteration}"})
             divergent_output = await run_divergent_agent(true_objective, associative_leaps, truncated_history, temperature=t_div)
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(settings.agent_delay_seconds)
 
             # ── 3. ARCHITECT STRUCTURING ──
             yield json.dumps({"phase": f"ENGINEERING_STRUCTURING_V{iteration}"})
             engineer_output = await run_engineer_agent(true_objective, divergent_output, truncated_history, temperature=t_eng)
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(settings.agent_delay_seconds)
 
             # ── 4. RED TEAM ATTACK ──
             yield json.dumps({"phase": f"CONTRARIAN_DEBATE_V{iteration}"})
             contrarian_output = await run_contrarian_agent(true_objective, engineer_output, divergent_output, truncated_history, temperature=t_con)
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(settings.agent_delay_seconds)
             
             # ── 5. EXECUTIVE ROUTING (Decision Engine) ──
             yield json.dumps({"phase": f"EXECUTIVE_EVALUATION_V{iteration}"})

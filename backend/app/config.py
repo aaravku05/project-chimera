@@ -72,6 +72,12 @@ class Settings(BaseSettings):
         default=True,
         description="Force agents to run serially to protect RAM.",
     )
+    agent_delay_seconds: float = Field(
+        default=1.5,
+        ge=0.0,
+        le=10.0,
+        description="Artificial delay between pipeline stages to avoid API rate limits. Set to 0 to disable.",
+    )
 
     # ── Authentication ─────────────────────────────────────────────────
     jwt_secret_key: str = Field(
