@@ -178,15 +178,20 @@
 
 ### Problem: Standard Pricing Models
 
-**Standard LLMs (ChatGPT):** Token-based pricing with single-pass limitations
+**The "Free Tier" Illusion vs. Developer Reality**
+While models like ChatGPT offer free *consumer web interfaces*, building autonomous, multi-agent systems requires **Developer API access**. 
+- OpenAI (ChatGPT/o1) APIs are strictly pay-as-you-go (no permanent free tier).
+- Google AI Studio (Chimera's backend) provides a permanent, generous Developer Free Tier (1,500 requests/day for Flash, 50 for Pro).
+
+**Standard LLMs (OpenAI API):** Token-based pricing with single-pass limitations
 - Simple query: "What is the capital of France?" = Pays for a premium model to do a trivial task.
 - Complex query: "Design a distributed consensus protocol" = Often fails on the first pass, requiring multiple follow-up queries that inflate the final token cost.
-- **Result:** Wasting premium tokens on trivial tasks, and compounding token costs on failed attempts for complex ones.
+- **Result:** Wasting paid tokens on trivial tasks, and compounding token costs on failed attempts for complex ones.
 
-**Reasoning Models (o1/o3):** Premium pricing for all queries
+**Reasoning Models (o1/o3 API):** Premium pricing for all queries
 - Every query applies expensive reasoning, even boiling an egg
 - Cost: $0.15-0.60 per query (10-60x more expensive than standard models)
-- **Result:** Unsustainable for production workloads
+- **Result:** Unsustainable for continuous automated production workloads.
 
 ### Solution: Chimera's Dynamic Complexity Routing
 
