@@ -47,7 +47,7 @@
 |:---|:---|:---|:---|
 | **Cognitive Approach** | Single-pass next-token prediction | Linear Chain-of-Thought | Directed multi-agent orchestration with feedback loops |
 | **Self-Correction** | Manual (user must prompt again) | Internal, hidden self-correction | Explicit red-team validation with forced iteration |
-| **Cost Model** | Pay-per-token | Premium pricing applies to all queries | Dynamic routing (100% savings via Free Tier) |
+| **Cost Model** | Freemium (Free tier heavily rate-limited) | Paywalled ($20/mo + strict weekly caps) | 100% Free to User (Platform absorbs cost via routing) |
 | **Memory System** | Context window only (~128K tokens) | Context window only | Persistent SQLite memory graph with associative retrieval |
 | **Architectural Focus** | General conversation | Math, code, logic problems | Systems design, adversarial verification, associative knowledge |
 | **Reasoning Depth** | Shallow (immediate response) | Deep (hidden internal process) | Adaptive (matches complexity: trivial → advanced) |
