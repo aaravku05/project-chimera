@@ -208,13 +208,14 @@ To understand why standard apps charge $20/month, look at the backend token cost
 
 | Model Backend | Input Cost (per 1M) | Output Cost (per 1M) | Cost for 1 Complex Loop |
 |:---|:---|:---|:---|
-| **Claude 3.5 Sonnet** | $3.00 | $15.00 | ~$0.06 per query |
 | **Claude 3 Opus** | $15.00 | $75.00 | ~$0.30 per query |
-| **GPT-4o** | $5.00 | $15.00 | ~$0.08 per query |
 | **o1 (Reasoning)** | $15.00 | $60.00 | ~$0.27 per query |
-| **Chimera (Google Free Tier)** | **$0.00** | **$0.00** | **$0.00 per query** |
+| **GPT-4o** | $5.00 | $15.00 | ~$0.08 per query |
+| **Claude 3.5 Sonnet** | $3.00 | $15.00 | ~$0.06 per query |
+| **Chimera (Gemini 1.5 Pro - Pay-As-You-Go)** | **$1.25** | **$5.00** | **~$0.02 per query** |
+| **Chimera (Gemini 1.5 Flash - Pay-As-You-Go)** | **$0.075** | **$0.30** | **~$0.001 per query** |
 
-*Note: Multi-agent systems built on Claude or OpenAI rapidly burn through API credits because agents must recursively read each other's outputs. Chimera's architecture bypasses these token costs entirely.*
+*Note: Multi-agent systems built on Claude or OpenAI rapidly burn through API credits because agents must recursively read each other's outputs. Even when Chimera scales out of the Free Tier into Pay-As-You-Go, the Gemini 1.5 pricing allows the platform to operate at a fraction of the cost of its competitors.*
 
 ### Real-World Savings (End-User Perspective)
 
