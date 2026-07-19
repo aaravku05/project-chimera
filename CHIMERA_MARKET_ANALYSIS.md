@@ -47,7 +47,7 @@
 |:---|:---|:---|:---|
 | **Cognitive Approach** | Single-pass next-token prediction | Linear Chain-of-Thought | Directed multi-agent orchestration with feedback loops |
 | **Self-Correction** | Manual (user must prompt again) | Internal, hidden self-correction | Explicit red-team validation with forced iteration |
-| **Cost Model** | Fixed or tiered | Premium pricing applies to all queries | Dynamic routing (90% cost reduction for simple queries) |
+| **Cost Model** | Pay-per-token | Premium pricing applies to all queries | Dynamic routing (100% savings via Free Tier) |
 | **Memory System** | Context window only (~128K tokens) | Context window only | Persistent SQLite memory graph with associative retrieval |
 | **Architectural Focus** | General conversation | Math, code, logic problems | Systems design, adversarial verification, associative knowledge |
 | **Reasoning Depth** | Shallow (immediate response) | Deep (hidden internal process) | Adaptive (matches complexity: trivial → advanced) |
@@ -178,10 +178,10 @@
 
 ### Problem: Standard Pricing Models
 
-**Standard LLMs (ChatGPT):** Fixed pricing regardless of complexity
-- Simple query: "What is the capital of France?" = Full API cost
-- Complex query: "Design a fault-tolerant distributed consensus protocol" = Same API cost
-- **Result:** Overcharging for trivial queries, undercharging for complex ones
+**Standard LLMs (ChatGPT):** Token-based pricing with single-pass limitations
+- Simple query: "What is the capital of France?" = Pays for a premium model to do a trivial task.
+- Complex query: "Design a distributed consensus protocol" = Often fails on the first pass, requiring multiple follow-up queries that inflate the final token cost.
+- **Result:** Wasting premium tokens on trivial tasks, and compounding token costs on failed attempts for complex ones.
 
 **Reasoning Models (o1/o3):** Premium pricing for all queries
 - Every query applies expensive reasoning, even boiling an egg
@@ -347,7 +347,7 @@ User Input
 - **For reasoning-heavy tasks with unlimited budgets:** Use o1/o3
 - **For mission-critical systems, strategic decisions, and cost-conscious teams:** Use Chimera
 
-The 6-agent cognitive state machine, persistent memory graph, and explicit red-team validation loop make Chimera 3-5x more valuable than standard LLMs for complex problem-solving, while maintaining 80-95% cost efficiency compared to premium reasoning models.
+The 6-agent cognitive state machine, persistent memory graph, and explicit red-team validation loop make Chimera 3-5x more valuable than standard LLMs for complex problem-solving, while maintaining 100% API cost efficiency (Free Tier) compared to premium reasoning models.
 
 **The future of AI is not faster reasoning—it is smarter routing and verifiable thinking.**
 
