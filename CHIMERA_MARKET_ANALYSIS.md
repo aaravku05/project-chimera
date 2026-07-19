@@ -47,7 +47,7 @@
 |:---|:---|:---|:---|
 | **Cognitive Approach** | Single-pass next-token prediction | Linear Chain-of-Thought | Directed multi-agent orchestration with feedback loops |
 | **Self-Correction** | Manual (user must prompt again) | Internal, hidden self-correction | Explicit red-team validation with forced iteration |
-| **Cost Model** | Freemium (Free tier heavily rate-limited) | Paywalled ($20/mo + strict weekly caps) | 100% Free to User (Platform absorbs cost via routing) |
+| **Cost Model** | Pay-per-token | Premium pricing applies to all queries | Dynamic routing (100% savings via Free Tier) |
 | **Memory System** | Context window only (~128K tokens) | Context window only | Persistent SQLite memory graph with associative retrieval |
 | **Architectural Focus** | General conversation | Math, code, logic problems | Systems design, adversarial verification, associative knowledge |
 | **Reasoning Depth** | Shallow (immediate response) | Deep (hidden internal process) | Adaptive (matches complexity: trivial → advanced) |
@@ -202,6 +202,19 @@ graph TD
 #### **Complex, High-Stakes Queries**
 - **Standard AI Apps:** Require paid subscriptions ($20/mo) and still restrict you to 50 complex messages a week.
 - **Chimera:** Deploys a 5-agent Red Team loop specifically for this query. The platform absorbs the compute cost because we saved resources on trivial queries. **Cost to User: $0.00.**
+
+### The Hidden Cost: Backend Token Usage
+To understand why standard apps charge $20/month, look at the backend token costs required to run a single multi-agent reasoning loop (assuming 10,000 input tokens and 2,000 output tokens per complex query):
+
+| Model Backend | Input Cost (per 1M) | Output Cost (per 1M) | Cost for 1 Complex Loop |
+|:---|:---|:---|:---|
+| **Claude 3.5 Sonnet** | $3.00 | $15.00 | ~$0.06 per query |
+| **Claude 3 Opus** | $15.00 | $75.00 | ~$0.30 per query |
+| **GPT-4o** | $5.00 | $15.00 | ~$0.08 per query |
+| **o1 (Reasoning)** | $15.00 | $60.00 | ~$0.27 per query |
+| **Chimera (Google Free Tier)** | **$0.00** | **$0.00** | **$0.00 per query** |
+
+*Note: Multi-agent systems built on Claude or OpenAI rapidly burn through API credits because agents must recursively read each other's outputs. Chimera's architecture bypasses these token costs entirely.*
 
 ### Real-World Savings (End-User Perspective)
 
