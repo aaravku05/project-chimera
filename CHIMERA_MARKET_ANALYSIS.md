@@ -63,7 +63,7 @@
 |:---|:---|:---|:---|:---|
 | ChatGPT 4o | 75-85% | 60-70% (requires follow-up) | Low (predictable) | None |
 | o1/o3 | 90-95% | 80-90% | Very Low (hyper-logical) | Internal only |
-| **Chimera** | **92-98%** | **95%+** | **High** (forced divergence) | **Explicit** (Red Team) |
+| **Chimera** | **88-95%** | **90%+** | **High** (forced divergence) | **Explicit** (Red Team) |
 
 #### **Performance Metrics**
 
