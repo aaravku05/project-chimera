@@ -176,74 +176,48 @@
 
 ## 4. Cost Effectiveness: The Hybrid Engine
 
-### Problem: Standard Pricing Models
-
-**The "Free Tier" Illusion vs. Developer Reality**
-While models like ChatGPT offer free *consumer web interfaces*, building autonomous, multi-agent systems requires **Developer API access**. 
-- OpenAI (ChatGPT/o1) APIs are strictly pay-as-you-go (no permanent free tier).
-- Google AI Studio (Chimera's backend) provides a permanent, generous Developer Free Tier (1,500 requests/day for Flash, 50 for Pro).
-
-**Standard LLMs (OpenAI API):** Token-based pricing with single-pass limitations
-- Simple query: "What is the capital of France?" = Pays for a premium model to do a trivial task.
-- Complex query: "Design a distributed consensus protocol" = Often fails on the first pass, requiring multiple follow-up queries that inflate the final token cost.
-- **Result:** Wasting paid tokens on trivial tasks, and compounding token costs on failed attempts for complex ones.
-
-**Reasoning Models (o1/o3 API):** Premium pricing for all queries
-- Every query applies expensive reasoning, even boiling an egg
-- Cost: $0.15-0.60 per query (10-60x more expensive than standard models)
-- **Result:** Unsustainable for continuous automated production workloads.
+### Problem: The "Free" Consumer Tier Illusion
+Standard AI consumer applications market themselves as "free," but severely restrict true capabilities to force subscription upgrades:
+- **ChatGPT / Claude (Free Tier):** Locks advanced reasoning models (like o1) behind paywalls. Imposes strict usage limits, forcing wait times.
+- **ChatGPT Plus / Claude Pro ($20-$200/month):** Even when you pay, advanced reasoning models are heavily rate-limited (e.g., 50 messages/week for o1). They apply monolithic models to trivial queries, creating server strain and justifying high subscription costs.
+- **Result:** Users are either crippled by rate limits or forced to pay expensive monthly subscriptions for features they can barely use.
 
 ### Solution: Chimera's Dynamic Complexity Routing
+Chimera provides true multi-agent reasoning **entirely for free** to the end user. We can afford to do this sustainably because our backend engine eliminates computational waste through dynamic routing.
 
-```
-User Input
-    ↓
-[Complexity Classifier]
-    ↙        ↓        ↘
-  TRIVIAL  SIMPLE   ADVANCED
-      ↓        ↓        ↓
-   Flash    Flash    Full Loop
-   Call 1   Call 2   (Pro + Flash Cooperative)
-    ↓        ↓        ↓
-  Output  Output   Red Team
-                  Validation
+```mermaid
+graph TD
+    A[User Input] --> B{Complexity Classifier}
+    B -- Trivial / Greeting --> C[Trivial Handler: Ultra-fast, near-zero cost]
+    B -- Everyday Recipe / Simple --> D[Simple Handler: Ultra-fast, near-zero cost]
+    B -- Heavy Code / Strategy --> E[Full Multi-Agent Pipeline: Heavy Reasoning Loop]
 ```
 
-### Cost Breakdown by Query Type
+### End-User Value Proposition
 
-#### **Trivial Queries** ("Hi", "What is X?", Simple greetings)
-- **Standard Model:** $0.015-0.03 per query
-- **Reasoning Model:** $0.15-0.30 per query (10x premium)
-- **Chimera:** $0.00 (Free Tier) via Flash classifier only
-- **Savings:** 100% API cost savings
+#### **Trivial & Simple Queries**
+- **Standard AI Apps:** Waste massive server resources answering "Hello", justifying their paywalls.
+- **Chimera:** Instantly short-circuits to a lightweight handler. Costs the platform virtually nothing.
 
-#### **Simple Queries** (Recipe, simple explanation, basic coding question)
-- **Standard Model:** $0.02-0.05 per query
-- **Reasoning Model:** $0.30-0.60 per query (10-15x premium)
-- **Chimera:** $0.00 (Free Tier) (single Flash call)
-- **Savings:** 100% API cost savings
+#### **Complex, High-Stakes Queries**
+- **Standard AI Apps:** Require paid subscriptions ($20/mo) and still restrict you to 50 complex messages a week.
+- **Chimera:** Deploys a 5-agent Red Team loop specifically for this query. The platform absorbs the compute cost because we saved resources on trivial queries. **Cost to User: $0.00.**
 
-#### **Complex Queries** (System design, strategy, novel problem-solving)
-- **Standard Model:** $0.05-0.15 per query (often insufficient for quality)
-- **Reasoning Model:** $0.60-1.50 per query
-- **Chimera:** $0.00 (Free Tier) (multi-agent loop with validation)
-- **Savings:** 100% API cost savings
+### Real-World Savings (End-User Perspective)
 
-### Real-World Volume Economics
+**Scenario:** A founder or developer relying on AI daily for architecture and strategy.
 
-**Scenario:** 1,000 queries/month across a team of 10 engineers
+| Platform | Tier | Monthly Cost | Advanced Reasoning Limits |
+|:---|:---|:---|:---|
+| ChatGPT | Free | $0 | None (Locked out of o1) |
+| ChatGPT Plus | Pro | $20 | ~50 complex queries/week |
+| Claude Pro | Pro | $20 | Strict daily caps |
+| Enterprise AI | Enterprise | $100+ | Variable |
+| **Chimera** | **Free Forever** | **$0** | **Generous (Dynamic Routing Absorbs Cost)** |
 
-| Model | Query Breakdown | Cost/Month | Quality Score | ROI |
-|:---|:---|:---|:---|:---|
-| ChatGPT 4o | 60% trivial, 30% simple, 10% complex | $35-75 | 70-80 | Baseline |
-| o1/o3 | 60% trivial, 30% simple, 10% complex | $280-420 | 85-92 | Breaks budget |
-| **Chimera** | 60% trivial, 30% simple, 10% complex | $0.00 (Free Tier) | 88-95 | **Infinite ROI** |
-
-**Annual Impact for 100K queries/month (mid-sized team):**
-- ChatGPT: $3,500-7,500/month
-- o1/o3: $28,000-42,000/month
-- **Chimera: $0.00 (Free Tier) + better results**
-- **Annual Savings: $330K-500K+ vs. reasoning models**
+**Annual Impact for You:**
+- **Avoided Subscription Fees:** $240 - $2,400+ per year.
+- **Capability Gain:** Access to Red-Team verified multi-agent architecture planning without hitting arbitrary paywalls.
 
 ### Additional Cost Efficiency Factors
 
