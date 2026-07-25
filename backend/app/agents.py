@@ -28,10 +28,8 @@ logger = logging.getLogger(__name__)
 client = genai.Client(api_key=settings.google_api_key)
 
 # Model configuration — using lightweight models for free-tier compatibility
-# Flash Lite: Used for all intermediate agents (cheap, fast, 1500 RPD free)
-# 2.0 Flash: Used ONLY for Executive Synthesis (the user-facing output)
 FLASH_MODEL = "gemini-flash-lite-latest"
-PRO_MODEL = "gemini-2.0-flash"
+PRO_MODEL = "gemini-flash-lite-latest"
 
 
 # ---------------------------------------------------------------------------
