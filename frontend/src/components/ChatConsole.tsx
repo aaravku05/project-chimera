@@ -5,43 +5,117 @@ import { MindView } from './MindView';
 import { Sidebar } from './Sidebar';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { Shield, LogOut, Eraser, Brain, Copy, Download, Menu, Cpu, Sun, Moon, Send, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
+import { 
+  Shield, LogOut, Eraser, Brain, Copy, Download, Menu, Cpu, Sun, Moon, 
+  Send, Sparkles, AlertCircle, RefreshCw, ArrowDown, CheckCircle2
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus, vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast, { Toaster } from 'react-hot-toast';
+
+const STARTER_CHIPS = [
+  {
+    icon: '⚡',
+    title: 'System Architecture',
+    desc: 'Design a microservices backend with distributed caching & rate limiting',
+    prompt: 'Design a high-concurrency microservices architecture with distributed caching and rate limiting.',
+  },
+  {
+    icon: '🚀',
+    title: 'Divergent Strategy',
+    desc: 'Brainstorm product positioning for a novel Web3 AI infrastructure app',
+    prompt: 'Brainstorm an aggressive, highly memorable Web3 AI product positioning strategy.',
+  },
+  {
+    icon: '📚',
+    title: 'Physics Study Mnemonic',
+    desc: 'Write a funny narrative story for JEE mechanics & circular motion formulas',
+    prompt: 'Write a funny narrative story to help me memorize key JEE mechanics and circular motion physics formulas.',
+  },
+  {
+    icon: '🛡️',
+    title: 'Red Team Audit',
+    desc: 'Pressure test an authentication flow for race conditions and vulnerabilities',
+    prompt: 'Conduct a Red Team security audit on an OAuth2 JWT authentication flow to find race conditions and edge cases.',
+  },
+];
+
+const PIPELINE_STEPS = [
+  { id: 'PRINCIPAL', label: 'Principal', desc: 'Meta-Reasoning', keyword: 'PRINCIPAL' },
+  { id: 'DIVERGENT', label: 'Divergent', desc: 'Brainstorming', keyword: 'DIVERGENT' },
+  { id: 'ENGINEERING', label: 'Architect', desc: 'Structuring', keyword: 'ENGINEERING' },
+  { id: 'CONTRARIAN', label: 'Red Team', desc: 'Critique', keyword: 'CONTRARIAN' },
+  { id: 'EXECUTIVE', label: 'Executive', desc: 'Synthesis', keyword: 'EXECUTIVE' },
+];
 
 export const ChatConsole: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMindViewOpen, setIsMindViewOpen] = useState(false);
   const [input, setInput] = useState('');
   const [useGlobalMemory, setUseGlobalMemory] = useState(true);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+
   const { messages, phase, markdown, isProcessing, streamPrompt, clearMessages } = useCognitionStream();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-scroll to bottom safely (Disabled for UI review)
+  // Auto-scroll to bottom safely during streaming
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior,
+      });
+    }
+  };
+
   useEffect(() => {
-    // Disabled for UI styling review
-  }, [messages, markdown, isProcessing]);
+    if (isProcessing || markdown || messages.length > 0) {
+      scrollToBottom('smooth');
+    }
+  }, [messages, markdown, isProcessing, phase]);
+
+  const handleScroll = () => {
+    if (!chatContainerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = chatContainerRef.current;
+    const isFarFromBottom = scrollHeight - scrollTop - clientHeight > 150;
+    setShowScrollBottom(isFarFromBottom);
+  };
+
+  const handlePromptSubmit = (promptText: string) => {
+    if (!promptText.trim() || isProcessing) return;
+    streamPrompt(promptText.trim(), useGlobalMemory);
+    setInput('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isProcessing) return;
-    streamPrompt(input.trim(), useGlobalMemory);
-    setInput('');
+    handlePromptSubmit(input);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handlePromptSubmit(input);
+    }
   };
 
   const handleCopy = (content: string) => {
     navigator.clipboard.writeText(content);
-    toast.success('Copied output!', {
+    toast.success('Copied to clipboard!', {
       style: {
         background: theme === 'dark' ? '#18181b' : '#ffffff',
         color: theme === 'dark' ? '#f4f4f5' : '#18181b',
         border: `1px solid ${theme === 'dark' ? '#27272a' : '#e4e4e7'}`,
-        fontFamily: 'sans-serif'
+        fontFamily: 'sans-serif',
+        fontSize: '12px'
       }
     });
   };
@@ -51,7 +125,7 @@ export const ChatConsole: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `chimera_synthesis_${index}.md`;
+    a.download = `chimera_synthesis_${index + 1}.md`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success('Exported to Markdown file', {
@@ -59,63 +133,43 @@ export const ChatConsole: React.FC = () => {
         background: theme === 'dark' ? '#18181b' : '#ffffff',
         color: theme === 'dark' ? '#f4f4f5' : '#18181b',
         border: `1px solid ${theme === 'dark' ? '#27272a' : '#e4e4e7'}`,
-        fontFamily: 'sans-serif'
+        fontFamily: 'sans-serif',
+        fontSize: '12px'
       }
     });
   };
 
-  const getPhaseDisplay = () => {
-    if (phase === 'COMPLETED') {
-      return { text: 'Task compiled successfully', color: 'text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700' };
-    }
-    if (phase === 'ERROR') {
-      return { text: 'Cognition engine halted due to error', color: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50' };
-    }
-    if (phase.startsWith('PRINCIPAL_ANALYSIS')) {
-      return { text: 'Principal phase active: Reframing objective', color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50' };
-    }
-    if (phase.startsWith('ARCHIVIST_RETRIEVAL')) {
-      return { text: 'Archivist phase active: Fetching semantic context', color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900/50' };
-    }
-    if (phase.startsWith('DIVERGENT_EXPLORATION')) {
-      return { text: 'Divergent phase active: Expanding associations', color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50' };
-    }
-    if (phase.startsWith('ENGINEERING_STRUCTURING')) {
-      return { text: 'Engineering phase active: Structuring architecture', color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50' };
-    }
-    if (phase.startsWith('CONTRARIAN_DEBATE')) {
-      return { text: 'Contrarian phase active: Red Team critique', color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50' };
-    }
-    if (phase.startsWith('EXECUTIVE_EVALUATION')) {
-      return { text: 'Executive phase active: Evaluating routing', color: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900/50' };
-    }
-    if (phase.startsWith('EXECUTIVE_SYNTHESIS')) {
-      return { text: 'Synthesis phase active: Formulating solution', color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50' };
-    }
-    return { text: 'Cognition System Idle // Awaiting direct directives', color: 'text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800' };
+  // Determine current active pipeline index
+  const getActiveStepIndex = () => {
+    if (!isProcessing && phase !== 'COMPLETED') return -1;
+    if (phase.includes('PRINCIPAL')) return 0;
+    if (phase.includes('DIVERGENT')) return 1;
+    if (phase.includes('ENGINEERING')) return 2;
+    if (phase.includes('CONTRARIAN')) return 3;
+    if (phase.includes('EXECUTIVE')) return 4;
+    if (phase === 'COMPLETED') return 5;
+    return 0;
   };
 
-  const status = getPhaseDisplay();
+  const activeStepIdx = getActiveStepIndex();
 
   return (
     <div className="h-screen w-screen flex bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased overflow-hidden relative transition-colors duration-300">
       <Toaster position="top-right" />
       
-      {/* Aesthetic Playful & Vibrant Background Elements (Light Mode dominant) */}
+      {/* Background Gradients */}
       <div className="absolute top-[-15%] left-[-10%] w-[60%] h-[60%] rounded-full bg-gradient-to-br from-pink-300 via-purple-300 to-indigo-400 dark:from-indigo-900/20 dark:to-purple-900/20 blur-[120px] pointer-events-none mix-blend-multiply dark:mix-blend-normal opacity-70 dark:opacity-100"></div>
       <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-gradient-to-tl from-yellow-200 via-emerald-300 to-teal-400 dark:from-emerald-900/10 dark:to-teal-900/10 blur-[120px] pointer-events-none mix-blend-multiply dark:mix-blend-normal opacity-60 dark:opacity-100 animate-pulse" style={{ animationDuration: '8s' }}></div>
-      <div className="absolute top-[30%] left-[20%] w-[40%] h-[40%] rounded-full bg-gradient-to-tr from-cyan-200 to-blue-300 dark:bg-transparent blur-[120px] pointer-events-none mix-blend-multiply dark:mix-blend-normal opacity-50 dark:opacity-0 animate-pulse" style={{ animationDuration: '10s' }}></div>
 
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
       
-      {/* Main Work Area */}
+      {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 p-4 md:p-6 relative h-screen bg-white/30 dark:bg-zinc-950/40 backdrop-blur-3xl z-10">
         
-        {/* Sleek Minimalist Header - Added shrink-0 to prevent cutoff */}
-        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-6 bg-white/80 dark:bg-zinc-900/70 border border-white dark:border-zinc-800/50 backdrop-blur-md px-6 py-4 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
+        {/* Header */}
+        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-4 bg-white/80 dark:bg-zinc-900/70 border border-white dark:border-zinc-800/50 backdrop-blur-md px-6 py-3.5 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
-              {/* Mobile Sidebar Toggle */}
               <button 
                 onClick={() => setIsSidebarOpen(true)}
                 className="md:hidden p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
@@ -134,7 +188,6 @@ export const ChatConsole: React.FC = () => {
             </div>
             
             <div className="flex items-center gap-2 md:gap-3">
-              {/* Admin Button */}
               {user?.role === 'admin' && (
                 <button 
                   onClick={() => navigate('/admin')}
@@ -144,7 +197,6 @@ export const ChatConsole: React.FC = () => {
                 </button>
               )}
               
-              {/* Clear Console */}
               {messages.length > 0 && (
                 <button 
                   onClick={clearMessages}
@@ -155,7 +207,6 @@ export const ChatConsole: React.FC = () => {
                 </button>
               )}
 
-              {/* Theme Toggle */}
               <button
                 onClick={toggleTheme}
                 className="p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-all shadow-xs"
@@ -164,7 +215,6 @@ export const ChatConsole: React.FC = () => {
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
               
-              {/* Disconnect */}
               <button 
                 onClick={logout}
                 className="p-2 text-zinc-500 hover:text-red-500 dark:text-zinc-400 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-colors"
@@ -173,7 +223,6 @@ export const ChatConsole: React.FC = () => {
                 <LogOut className="w-4 h-4" />
               </button>
               
-              {/* Mobile Status Bar Trigger */}
               <button 
                 onClick={() => setIsMindViewOpen(true)}
                 className="md:hidden p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-colors"
@@ -185,31 +234,59 @@ export const ChatConsole: React.FC = () => {
           </div>
         </header>
 
-        <main className="w-full max-w-5xl mx-auto flex flex-col gap-6 grow min-h-0">
+        <main className="w-full max-w-5xl mx-auto flex flex-col gap-4 grow min-h-0 relative">
           
-          {/* Status Bar Widget */}
-          <div className={`px-4 py-3 rounded-2xl flex items-center gap-3 text-xs font-semibold transition-all duration-300 shadow-xs ${status.color}`}>
-            <span className="relative flex h-2 w-2">
-              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isProcessing ? 'bg-indigo-400' : 'bg-zinc-400'}`}></span>
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${isProcessing ? 'bg-indigo-500' : 'bg-zinc-500'}`}></span>
-            </span>
-            <span>{status.text}</span>
+          {/* Multi-Agent 5-Step Visual Stepper Bar */}
+          <div className="w-full bg-white/70 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-xs">
+            <div className="flex items-center justify-between gap-1 overflow-x-auto custom-scrollbar py-1">
+              {PIPELINE_STEPS.map((step, idx) => {
+                const isActive = activeStepIdx === idx;
+                const isPassed = activeStepIdx > idx;
+
+                return (
+                  <div key={step.id} className="flex items-center gap-1.5 flex-1 min-w-[100px]">
+                    <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all duration-300 w-full ${
+                      isActive 
+                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20' 
+                        : isPassed 
+                          ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/40' 
+                          : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-600 border-zinc-200/60 dark:border-zinc-800/60'
+                    }`}>
+                      {isActive ? (
+                        <RefreshCw className="w-3 h-3 animate-spin text-white flex-shrink-0" />
+                      ) : isPassed ? (
+                        <CheckCircle2 className="w-3 h-3 text-indigo-500 flex-shrink-0" />
+                      ) : (
+                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700 flex-shrink-0" />
+                      )}
+                      <div className="flex flex-col truncate">
+                        <span className="truncate leading-none">{step.label}</span>
+                        <span className={`text-[9px] truncate mt-0.5 font-normal ${isActive ? 'text-indigo-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{step.desc}</span>
+                      </div>
+                    </div>
+                    {idx < PIPELINE_STEPS.length - 1 && (
+                      <span className="text-zinc-300 dark:text-zinc-700 text-xs flex-shrink-0">›</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Interactive Chat Board */}
-          <div ref={chatContainerRef} className="grow overflow-y-auto flex flex-col gap-5 mb-4 custom-scrollbar pr-2 py-2">
+          <div 
+            ref={chatContainerRef} 
+            onScroll={handleScroll}
+            className="grow overflow-y-auto flex flex-col gap-5 mb-2 custom-scrollbar pr-2 py-2 relative"
+          >
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex flex-col w-full ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                {/* User Message - Beautiful Chat Bubble */}
                 {msg.role === 'user' ? (
                   <div className="bg-gradient-to-tr from-indigo-600 to-violet-600 text-white rounded-3xl rounded-tr-xs px-5 py-3.5 max-w-[80%] text-sm font-medium shadow-md shadow-indigo-500/10 leading-relaxed whitespace-pre-wrap">
                     {msg.content}
                   </div>
                 ) : (
-                  /* Assistant Response - Modern Card Layout */
                   <div className="w-full bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl p-5 md:p-6 shadow-xs relative group transition-all duration-300">
-                    
-                    {/* Metadata Header for Agent Reply */}
                     <div className="flex justify-between items-center mb-4 pb-3 border-b border-zinc-100 dark:border-zinc-800/60">
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-center">
@@ -236,23 +313,34 @@ export const ChatConsole: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Markdown Body */}
                     <div className="prose dark:prose-invert prose-indigo max-w-none text-zinc-700 dark:text-zinc-300 text-sm md:text-base leading-relaxed font-sans">
                       <ReactMarkdown
                         components={{
                           code(props) {
                             const {children, className, node: _node, ref: _ref, ...rest} = props
                             const match = /language-(\w+)/.exec(className || '')
+                            const codeContent = String(children).replace(/\n$/, '');
                             return match ? (
-                              <SyntaxHighlighter
-                                {...rest}
-                                PreTag="div"
-                                language={match[1]}
-                                style={theme === 'dark' ? vscDarkPlus : vs}
-                                className="rounded-xl !bg-zinc-50 dark:!bg-zinc-950 !mt-2 !mb-2 border border-zinc-200/60 dark:border-zinc-800/60 !p-4"
-                              >
-                                {String(children).replace(/\n$/, '')}
-                              </SyntaxHighlighter>
+                              <div className="my-3 rounded-xl overflow-hidden border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
+                                <div className="flex items-center justify-between px-4 py-2 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200/60 dark:border-zinc-800/60 text-xs text-zinc-500 font-mono">
+                                  <span className="uppercase text-[11px] tracking-wider font-semibold">{match[1]}</span>
+                                  <button
+                                    onClick={() => handleCopy(codeContent)}
+                                    className="flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                                  >
+                                    <Copy className="w-3 h-3" /> Copy
+                                  </button>
+                                </div>
+                                <SyntaxHighlighter
+                                  {...rest}
+                                  PreTag="div"
+                                  language={match[1]}
+                                  style={theme === 'dark' ? vscDarkPlus : vs}
+                                  className="!bg-zinc-50 dark:!bg-zinc-950 !m-0 !p-4 font-mono text-xs md:text-sm"
+                                >
+                                  {codeContent}
+                                </SyntaxHighlighter>
+                              </div>
                             ) : (
                               <code {...rest} className="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-indigo-600 dark:text-indigo-300 font-mono text-xs">
                                 {children}
@@ -269,7 +357,7 @@ export const ChatConsole: React.FC = () => {
               </div>
             ))}
             
-            {/* Live Streaming Message Box */}
+            {/* Streaming Active Box */}
             {markdown && (
               <div className="w-full bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-900/60 rounded-3xl p-5 md:p-6 shadow-md transition-all duration-300">
                 <div className="flex items-center gap-2 mb-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/60">
@@ -291,7 +379,7 @@ export const ChatConsole: React.FC = () => {
                             PreTag="div"
                             language={match[1]}
                             style={theme === 'dark' ? vscDarkPlus : vs}
-                            className="rounded-xl !bg-zinc-50 dark:!bg-zinc-950 !mt-2 !mb-2 border border-zinc-200/60 dark:border-zinc-800/60 !p-4"
+                            className="rounded-xl !bg-zinc-50 dark:!bg-zinc-950 !mt-2 !mb-2 border border-zinc-200/60 dark:border-zinc-800/60 !p-4 font-mono text-xs md:text-sm"
                           >
                             {String(children).replace(/\n$/, '')}
                           </SyntaxHighlighter>
@@ -310,7 +398,7 @@ export const ChatConsole: React.FC = () => {
               </div>
             )}
 
-            {/* Skeleton Loader during Initial Step */}
+            {/* Skeleton Loader during initial stage */}
             {isProcessing && !markdown && (
               <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 w-full animate-pulse flex flex-col gap-4 shadow-sm">
                 <div className="flex gap-2.5 mb-2">
@@ -323,65 +411,97 @@ export const ChatConsole: React.FC = () => {
               </div>
             )}
 
-            {/* Empty Slate / Splash Screen */}
+            {/* Starter Chips Empty State */}
             {messages.length === 0 && !isProcessing && phase !== 'ERROR' && (
-              <div className="flex flex-col items-center justify-center py-16 opacity-80 select-none">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 mb-4 animate-bounce">
-                  <Sparkles className="w-8 h-8 text-white" />
+              <div className="flex flex-col items-center justify-center py-6 md:py-10 my-auto">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 mb-4 animate-bounce">
+                  <Sparkles className="w-7 h-7 text-white" />
                 </div>
-                <h2 className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100">Welcome to Chimera Cognition</h2>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-sm text-center mt-2">Enter an objective, issue, or startup directive below. The multi-agent pipeline will explore, structure, test, and compile your answer.</p>
+                <h2 className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">Chimera Cognition OS</h2>
+                <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 max-w-md text-center mt-1.5 mb-8">
+                  Multi-agent cognitive engine. Select a starter prompt below or type your custom objective.
+                </p>
+
+                {/* Grid of Starter Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl px-2">
+                  {STARTER_CHIPS.map((chip, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handlePromptSubmit(chip.prompt)}
+                      className="group text-left p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col gap-1.5 cursor-pointer backdrop-blur-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">{chip.icon}</span>
+                        <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{chip.title}</span>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">{chip.desc}</p>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Errors */}
+            {/* Error Message */}
             {phase === 'ERROR' && (
               <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 p-4 rounded-2xl text-red-700 dark:text-red-400 text-sm flex items-start gap-2">
                 <AlertCircle className="w-5 h-5 flex-shrink-0" />
                 <div>
-                  <span className="font-bold uppercase tracking-wider">Engine Halt:</span> Something went wrong. This could be an API rate limit or server network disruption. Please retry the execution.
+                  <span className="font-bold uppercase tracking-wider">Engine Halt:</span> Something went wrong. Please check your prompt or network connection and try again.
                 </div>
               </div>
             )}
-
-            {/* Subtle Footer (hidden under fold until scroll) */}
-            <div className={`${messages.length === 0 ? 'mt-[60vh]' : 'mt-16'} pb-4 text-center text-[10px] text-zinc-400/30 dark:text-zinc-650/30 tracking-widest font-semibold uppercase select-none`}>
-              Founded by Aarav Kumar
-            </div>
           </div>
 
-          {/* Prompt Entry Box */}
-          <form onSubmit={handleSubmit} className="relative pb-6 pt-4">
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-lg hover:shadow-xl dark:shadow-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-2.5 transition-all duration-300">
-              <div className="flex items-center gap-2">
-                <input 
-                  type="text" 
+          {/* Floating Scroll to Bottom Button */}
+          {showScrollBottom && (
+            <button
+              onClick={() => scrollToBottom('smooth')}
+              className="absolute bottom-24 right-6 p-2.5 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition-all z-20 animate-fade-in"
+              title="Scroll to bottom"
+            >
+              <ArrowDown className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Prompt Form Entry */}
+          <form onSubmit={handleSubmit} className="relative pb-4 pt-2">
+            <div className="bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-lg hover:shadow-xl dark:shadow-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-2.5 backdrop-blur-md transition-all duration-300">
+              <div className="flex items-end gap-2">
+                <textarea 
+                  ref={textareaRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
                   disabled={isProcessing}
-                  placeholder="Ask Chimera to build, audit or refine anything..."
-                  className="grow bg-transparent text-sm text-zinc-900 dark:text-zinc-100 pl-4 py-3 focus:outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+                  rows={1}
+                  placeholder="Ask Chimera to architect, brainstorm, write, or audit anything..."
+                  className="grow bg-transparent text-sm text-zinc-900 dark:text-zinc-100 pl-4 py-2.5 focus:outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500 resize-none max-h-32 min-h-[40px]"
                 />
                 
                 {/* Global Knowledge Toggle */}
                 <button 
                   type="button"
                   onClick={() => setUseGlobalMemory(!useGlobalMemory)}
-                  className={`p-3 rounded-xl border transition-all flex items-center justify-center ${useGlobalMemory ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/40' : 'bg-transparent text-zinc-400 dark:text-zinc-600 border-zinc-200 dark:border-zinc-800'}`}
+                  className={`p-2.5 rounded-xl border transition-all flex items-center justify-center flex-shrink-0 ${useGlobalMemory ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/40' : 'bg-transparent text-zinc-400 dark:text-zinc-600 border-zinc-200 dark:border-zinc-800'}`}
                   title={useGlobalMemory ? "Cross-session memory enabled" : "Temporary sandbox session"}
                   disabled={isProcessing}
                 >
                   <Brain className="w-4 h-4" />
                 </button>
 
-                {/* Execute Arrow Button */}
+                {/* Send Button */}
                 <button 
                   type="submit" 
                   disabled={isProcessing || !input.trim()}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-400 p-3 rounded-xl transition-all shadow-md shadow-indigo-600/10 cursor-pointer disabled:cursor-not-allowed"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-400 p-2.5 rounded-xl transition-all shadow-md shadow-indigo-600/10 cursor-pointer disabled:cursor-not-allowed flex-shrink-0"
                 >
                   <Send className="w-4 h-4" />
                 </button>
+              </div>
+              
+              <div className="flex items-center justify-between px-4 pt-1.5 pb-0.5 text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
+                <span>Enter to submit • Shift + Enter for new line</span>
+                <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
               </div>
             </div>
           </form>
