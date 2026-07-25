@@ -107,17 +107,17 @@ export const MindView: FC<MindViewProps> = ({ currentPhase: _currentPhase, isOpe
             <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 flex flex-col gap-1">
               <div className="flex items-center gap-1.5 text-zinc-400 dark:text-zinc-500">
                 <Zap className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Engine</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider">Memory Scope</span>
               </div>
-              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Random Walk</span>
+              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">Cross-Session</span>
             </div>
 
             <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 flex flex-col gap-1">
               <div className="flex items-center gap-1.5 text-zinc-400 dark:text-zinc-500">
                 <HardDrive className="w-3.5 h-3.5 text-teal-500" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Storage</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider">Isolation</span>
               </div>
-              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">SQLite Graph</span>
+              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">Per Workspace</span>
             </div>
           </div>
         </div>

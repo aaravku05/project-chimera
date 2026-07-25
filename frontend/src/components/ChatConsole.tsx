@@ -643,7 +643,10 @@ export const ChatConsole: React.FC = () => {
               </div>
               
               <div className="flex items-center justify-between px-4 pt-1.5 pb-0.5 text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
-                <span>Enter to submit • Shift + Enter for new line</span>
+                <span className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Gemini Flash Lite • 6 Agent Pipeline</span>
+                </span>
                 <span className="flex items-center gap-2">
                   <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
                   <span>• Mode: <strong className="uppercase">{selectedMode}</strong></span>
