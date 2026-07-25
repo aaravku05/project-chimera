@@ -3,6 +3,7 @@ import time
 import os
 import sys
 import signal
+import shutil
 
 def main():
     print("=" * 60)
@@ -11,7 +12,13 @@ def main():
     
     # Get base directory of the launcher
     if getattr(sys, 'frozen', False):
-        base_dir = os.path.dirname(sys.executable)
+        exe_dir = os.path.dirname(sys.executable)
+        if os.path.exists(os.path.join(exe_dir, "backend")):
+            base_dir = exe_dir
+        elif os.path.exists(os.path.join(os.path.dirname(exe_dir), "backend")):
+            base_dir = os.path.dirname(exe_dir)
+        else:
+            base_dir = exe_dir
     else:
         base_dir = os.path.dirname(os.path.abspath(__file__))
     
@@ -19,16 +26,29 @@ def main():
     venv_python = os.path.join(backend_dir, ".venv", "Scripts", "python.exe")
     
     if not os.path.exists(venv_python):
-        print(f"Error: Python virtual environment not found at: {venv_python}")
-        input("Press Enter to exit...")
-        return
+        sys_python = shutil.which("python") or sys.executable
+        if os.path.exists(os.path.join(backend_dir, "app", "main.py")):
+            print(f"Notice: Custom virtualenv not found at {venv_python}. Using system Python: {sys_python}")
+            venv_python = sys_python
+        else:
+            print(f"Error: Backend directory not found at: {backend_dir}")
+            input("Press Enter to exit...")
+            return
+
+    # Locate ngrok executable
+    ngrok_cmd = shutil.which("ngrok") or "ngrok"
 
     print("[1/2] Starting FastAPI Backend on port 8000...")
-    backend_process = subprocess.Popen(
-        [venv_python, "-m", "uvicorn", "app.main:app", "--host", "::", "--port", "8000"],
-        cwd=backend_dir,
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
-    )
+    try:
+        backend_process = subprocess.Popen(
+            [venv_python, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
+            cwd=backend_dir,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+        )
+    except Exception as e:
+        print(f"Error starting backend: {e}")
+        input("Press Enter to exit...")
+        return
     
     # Give backend a moment to bind to the port
     time.sleep(2)
@@ -36,16 +56,20 @@ def main():
     print("[2/2] Exposing backend via Ngrok permanent URL...")
     print("Permanent URL: https://cheerful-trout-ace.ngrok-free.app")
     
-    # Attempt to locate ngrok in Path or system environment
-    ngrok_cmd = "ngrok"
-    ngrok_process = subprocess.Popen(
-        [ngrok_cmd, "http", "8000", "--domain=cheerful-trout-ace.ngrok-free.app"],
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
-    )
+    ngrok_process = None
+    try:
+        ngrok_process = subprocess.Popen(
+            [ngrok_cmd, "http", "8000", "--domain=cheerful-trout-ace.ngrok-free.app"],
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+        )
+    except Exception as e:
+        print(f"Warning: Could not start ngrok ({e}). Backend will run locally only.")
     
     print("\n" + "=" * 60)
-    print("STATUS: ONLINE")
-    print("URL   : https://cheerful-trout-ace.ngrok-free.app")
+    print("STATUS    : ONLINE")
+    print("Local URL : http://localhost:8000")
+    if ngrok_process:
+        print("Ngrok URL : https://cheerful-trout-ace.ngrok-free.app")
     print("=" * 60)
     print("Keep this window open. Press Ctrl+C to safely shut down both servers.")
     
@@ -56,25 +80,34 @@ def main():
             if backend_process.poll() is not None:
                 print("\n[CRITICAL] Backend process stopped unexpectedly.")
                 break
-            if ngrok_process.poll() is not None:
-                print("\n[CRITICAL] Ngrok process stopped unexpectedly.")
+            if ngrok_process and ngrok_process.poll() is not None:
+                print("\n[WARNING] Ngrok process stopped unexpectedly.")
                 break
     except KeyboardInterrupt:
         pass
+    except Exception as e:
+        print(f"\nUnexpected launcher error: {e}")
     finally:
         print("\nShutting down processes...")
         try:
-            if os.name == 'nt':
-                # On Windows, sending CTRL_BREAK_EVENT is cleaner for process trees
-                backend_process.send_signal(signal.CTRL_BREAK_EVENT)
-                ngrok_process.send_signal(signal.CTRL_BREAK_EVENT)
-            else:
-                backend_process.terminate()
-                ngrok_process.terminate()
+            if backend_process and backend_process.poll() is None:
+                if os.name == 'nt':
+                    backend_process.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    backend_process.terminate()
+            if ngrok_process and ngrok_process.poll() is None:
+                if os.name == 'nt':
+                    ngrok_process.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    ngrok_process.terminate()
         except Exception:
             pass
         time.sleep(1)
         print("Shutdown complete.")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as err:
+        print(f"\n[FATAL ERROR] {err}")
+        input("Press Enter to exit...")

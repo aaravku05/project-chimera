@@ -68,6 +68,10 @@ class Settings(BaseSettings):
         default=30,
         description="How often the garbage collector runs during execution.",
     )
+    serial_execution: bool = Field(
+        default=True,
+        description="Force agents to run serially to protect RAM.",
+    )
     agent_delay_seconds: float = Field(
         default=1.5,
         ge=0.0,
@@ -90,6 +94,7 @@ class Settings(BaseSettings):
         "env_prefix": "CHIMERA_",
         "env_file": ".env",
         "env_file_encoding": "utf-8",
+        "extra": "ignore",
     }
 
 
