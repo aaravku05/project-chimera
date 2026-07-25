@@ -55,7 +55,7 @@ export function useCognitionStream() {
 
   const streamPrompt = async (prompt: string, useGlobalMemory: boolean = true) => {
     setIsProcessing(true);
-    setPhase('DIVERGENT_EXPLORATION');
+    setPhase('INITIALIZING');
     setMarkdown('');
     rawMarkdownRef.current = '';
     pendingBufferRef.current = '';

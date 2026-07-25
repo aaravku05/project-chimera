@@ -42,6 +42,7 @@ const STARTER_CHIPS = [
 ];
 
 const PIPELINE_STEPS = [
+  { id: 'ARCHIVIST', label: 'Archivist', desc: 'Memory Context', keyword: 'ARCHIVIST' },
   { id: 'PRINCIPAL', label: 'Principal', desc: 'Meta-Reasoning', keyword: 'PRINCIPAL' },
   { id: 'DIVERGENT', label: 'Divergent', desc: 'Brainstorming', keyword: 'DIVERGENT' },
   { id: 'ENGINEERING', label: 'Architect', desc: 'Structuring', keyword: 'ENGINEERING' },
@@ -142,12 +143,13 @@ export const ChatConsole: React.FC = () => {
   // Determine current active pipeline index
   const getActiveStepIndex = () => {
     if (!isProcessing && phase !== 'COMPLETED') return -1;
-    if (phase.includes('PRINCIPAL')) return 0;
-    if (phase.includes('DIVERGENT')) return 1;
-    if (phase.includes('ENGINEERING')) return 2;
-    if (phase.includes('CONTRARIAN')) return 3;
-    if (phase.includes('EXECUTIVE')) return 4;
-    if (phase === 'COMPLETED') return 5;
+    if (phase.includes('ARCHIVIST') || phase === 'INITIALIZING') return 0;
+    if (phase.includes('PRINCIPAL')) return 1;
+    if (phase.includes('DIVERGENT')) return 2;
+    if (phase.includes('ENGINEERING')) return 3;
+    if (phase.includes('CONTRARIAN')) return 4;
+    if (phase.includes('EXECUTIVE')) return 5;
+    if (phase === 'COMPLETED') return 6;
     return 0;
   };
 
