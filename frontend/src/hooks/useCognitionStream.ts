@@ -12,6 +12,7 @@ export function useCognitionStream() {
   const { activeWorkspaceId, activeSessionId, createSession, setActiveSessionId } = useWorkspaces();
   const [messages, setMessages] = useState<Message[]>([]);
   const [phase, setPhase] = useState<CognitionPhase>('IDLE');
+  const [resolvedMode, setResolvedMode] = useState<'technical' | 'creative' | null>(null);
   const [markdown, setMarkdown] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   
@@ -53,9 +54,10 @@ export function useCognitionStream() {
     fetchMessages();
   }, [activeSessionId]);
 
-  const streamPrompt = async (prompt: string, useGlobalMemory: boolean = true) => {
+  const streamPrompt = async (prompt: string, useGlobalMemory: boolean = true, mode: string = 'auto') => {
     setIsProcessing(true);
     setPhase('INITIALIZING');
+    setResolvedMode(mode !== 'auto' ? (mode as 'technical' | 'creative') : null);
     setMarkdown('');
     rawMarkdownRef.current = '';
     pendingBufferRef.current = '';
@@ -87,7 +89,8 @@ export function useCognitionStream() {
           prompt, 
           session_id: targetSessionId,
           workspace_id: activeWorkspaceId,
-          use_global_memory: useGlobalMemory 
+          use_global_memory: useGlobalMemory,
+          mode
         }),
       });
 
@@ -130,8 +133,9 @@ export function useCognitionStream() {
               try {
                 const parsed = JSON.parse(dataStr);
                 
-                if (parsed.type === 'meta' && parsed.phase) {
-                  setPhase(parsed.phase as CognitionPhase);
+                if (parsed.type === 'meta') {
+                  if (parsed.phase) setPhase(parsed.phase as CognitionPhase);
+                  if (parsed.mode_resolved) setResolvedMode(parsed.mode_resolved as 'technical' | 'creative');
                   // Immediately flush any text when phase changes
                   flushBuffer();
                 } else if (parsed.type === 'chunk' && parsed.text) {
@@ -175,7 +179,8 @@ export function useCognitionStream() {
     setMarkdown('');
     rawMarkdownRef.current = '';
     setPhase('IDLE');
+    setResolvedMode(null);
   };
 
-  return { messages, phase, markdown, isProcessing, streamPrompt, clearMessages };
+  return { messages, phase, resolvedMode, markdown, isProcessing, streamPrompt, clearMessages };
 }

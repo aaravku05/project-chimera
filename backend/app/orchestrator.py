@@ -166,12 +166,13 @@ class ChimeraOrchestrator:
         user_prompt: str,
         chat_history: list[dict] = None,
         use_global_memory: bool = True,
+        mode: str = "auto",
     ) -> AsyncGenerator[str, None]:
         """
         Executes the cognitive pipeline as a dynamic state machine.
         Yields JSON strings for UI tracking (meta-events and text chunks).
         """
-        # ── SMART ROUTING ──
+        # ── SMART ROUTING & MODE OVERRIDE ──
         chat_history = chat_history or []
         truncated_history = []
         for msg in chat_history[-10:]:
@@ -181,7 +182,13 @@ class ChimeraOrchestrator:
                 content = content[:500] + "... [truncated]"
             truncated_history.append({'role': msg.get('role', 'user'), 'content': content})
             
-        prompt_type = await classify_prompt(user_prompt)
+        if mode and mode.lower() in ["technical", "creative"]:
+            prompt_type = mode.lower()
+        else:
+            prompt_type = await classify_prompt(user_prompt)
+
+        # Signal the resolved mode to the UI
+        yield json.dumps({"phase": "INITIALIZING", "mode_resolved": prompt_type})
 
         if prompt_type == "technical":
             t_div, t_eng, t_con, t_exec = 0.5, 0.1, 0.3, 0.2

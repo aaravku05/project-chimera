@@ -7,7 +7,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { 
   Shield, LogOut, Eraser, Brain, Copy, Download, Menu, Cpu, Sun, Moon, 
-  Send, Sparkles, AlertCircle, RefreshCw, ArrowDown, CheckCircle2
+  Send, Sparkles, AlertCircle, RefreshCw, ArrowDown, CheckCircle2,
+  Wrench, Palette, Zap, Info, X
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -20,34 +21,86 @@ const STARTER_CHIPS = [
     title: 'System Architecture',
     desc: 'Design a microservices backend with distributed caching & rate limiting',
     prompt: 'Design a high-concurrency microservices architecture with distributed caching and rate limiting.',
+    mode: 'technical',
   },
   {
     icon: '🚀',
     title: 'Divergent Strategy',
     desc: 'Brainstorm product positioning for a novel Web3 AI infrastructure app',
     prompt: 'Brainstorm an aggressive, highly memorable Web3 AI product positioning strategy.',
+    mode: 'creative',
   },
   {
     icon: '📚',
     title: 'Physics Study Mnemonic',
     desc: 'Write a funny narrative story for JEE mechanics & circular motion formulas',
     prompt: 'Write a funny narrative story to help me memorize key JEE mechanics and circular motion physics formulas.',
+    mode: 'creative',
   },
   {
     icon: '🛡️',
     title: 'Red Team Audit',
     desc: 'Pressure test an authentication flow for race conditions and vulnerabilities',
     prompt: 'Conduct a Red Team security audit on an OAuth2 JWT authentication flow to find race conditions and edge cases.',
+    mode: 'technical',
   },
 ];
 
 const PIPELINE_STEPS = [
-  { id: 'ARCHIVIST', label: 'Archivist', desc: 'Memory Context', keyword: 'ARCHIVIST' },
-  { id: 'PRINCIPAL', label: 'Principal', desc: 'Meta-Reasoning', keyword: 'PRINCIPAL' },
-  { id: 'DIVERGENT', label: 'Divergent', desc: 'Brainstorming', keyword: 'DIVERGENT' },
-  { id: 'ENGINEERING', label: 'Architect', desc: 'Structuring', keyword: 'ENGINEERING' },
-  { id: 'CONTRARIAN', label: 'Red Team', desc: 'Critique', keyword: 'CONTRARIAN' },
-  { id: 'EXECUTIVE', label: 'Executive', desc: 'Synthesis', keyword: 'EXECUTIVE' },
+  { 
+    id: 'ARCHIVIST', 
+    label: 'Archivist', 
+    desc: 'Memory Context', 
+    keyword: 'ARCHIVIST',
+    model: 'SQLite Graph Engine',
+    temp: 'N/A',
+    mission: 'Queries local SQLite memory graph for associative concept leaps from past chat sessions.',
+  },
+  { 
+    id: 'PRINCIPAL', 
+    label: 'Principal', 
+    desc: 'Meta-Reasoning', 
+    keyword: 'PRINCIPAL',
+    model: 'gemini-flash-lite-latest',
+    temp: '0.2 (Tech) / 0.4 (Creative)',
+    mission: 'Analyzes user objective and reframes it into an un-biased, structured mission statement.',
+  },
+  { 
+    id: 'DIVERGENT', 
+    label: 'Divergent', 
+    desc: 'Brainstorming', 
+    keyword: 'DIVERGENT',
+    model: 'gemini-flash-lite-latest',
+    temp: '0.5 (Tech) / 0.99 (Creative)',
+    mission: 'Explores tangential cross-domain concepts and generates multiple alternative approaches.',
+  },
+  { 
+    id: 'ENGINEERING', 
+    label: 'Architect', 
+    desc: 'Structuring', 
+    keyword: 'ENGINEERING',
+    model: 'gemini-flash-lite-latest',
+    temp: '0.1 (Tech) / 0.4 (Creative)',
+    mission: 'Distills divergent ideas into structured technical blueprints or polished narrative scenes.',
+  },
+  { 
+    id: 'CONTRARIAN', 
+    label: 'Red Team', 
+    desc: 'Critique', 
+    keyword: 'CONTRARIAN',
+    model: 'gemini-flash-lite-latest',
+    temp: '0.3 (Tech) / 0.7 (Creative)',
+    mission: 'Pressure-tests proposed architecture for fatal vulnerabilities, race conditions, or factual errors.',
+  },
+  { 
+    id: 'EXECUTIVE', 
+    label: 'Executive', 
+    desc: 'Synthesis', 
+    keyword: 'EXECUTIVE',
+    model: 'gemini-flash-lite-latest',
+    temp: '0.2 (Tech) / 0.5 (Creative)',
+    mission: 'Evaluates node arguments and synthesizes the final, polished executive response.',
+  },
 ];
 
 export const ChatConsole: React.FC = () => {
@@ -55,9 +108,11 @@ export const ChatConsole: React.FC = () => {
   const [isMindViewOpen, setIsMindViewOpen] = useState(false);
   const [input, setInput] = useState('');
   const [useGlobalMemory, setUseGlobalMemory] = useState(true);
+  const [selectedMode, setSelectedMode] = useState<'auto' | 'technical' | 'creative'>('auto');
+  const [selectedStepModal, setSelectedStepModal] = useState<typeof PIPELINE_STEPS[0] | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
 
-  const { messages, phase, markdown, isProcessing, streamPrompt, clearMessages } = useCognitionStream();
+  const { messages, phase, resolvedMode, markdown, isProcessing, streamPrompt, clearMessages } = useCognitionStream();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -87,9 +142,10 @@ export const ChatConsole: React.FC = () => {
     setShowScrollBottom(isFarFromBottom);
   };
 
-  const handlePromptSubmit = (promptText: string) => {
+  const handlePromptSubmit = (promptText: string, modeOverride?: 'auto' | 'technical' | 'creative') => {
     if (!promptText.trim() || isProcessing) return;
-    streamPrompt(promptText.trim(), useGlobalMemory);
+    const modeToUse = modeOverride || selectedMode;
+    streamPrompt(promptText.trim(), useGlobalMemory, modeToUse);
     setInput('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -155,6 +211,8 @@ export const ChatConsole: React.FC = () => {
 
   const activeStepIdx = getActiveStepIndex();
 
+  const currentActiveMode = resolvedMode || (selectedMode !== 'auto' ? selectedMode : null);
+
   return (
     <div className="h-screen w-screen flex bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased overflow-hidden relative transition-colors duration-300">
       <Toaster position="top-right" />
@@ -169,7 +227,7 @@ export const ChatConsole: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 min-h-0 p-4 md:p-6 relative h-screen bg-white/30 dark:bg-zinc-950/40 backdrop-blur-3xl z-10">
         
         {/* Header */}
-        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-4 bg-white/80 dark:bg-zinc-900/70 border border-white dark:border-zinc-800/50 backdrop-blur-md px-6 py-3.5 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
+        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-3 bg-white/80 dark:bg-zinc-900/70 border border-white dark:border-zinc-800/50 backdrop-blur-md px-6 py-3.5 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
               <button 
@@ -236,24 +294,86 @@ export const ChatConsole: React.FC = () => {
           </div>
         </header>
 
-        <main className="w-full max-w-5xl mx-auto flex flex-col gap-4 grow min-h-0 relative">
+        <main className="w-full max-w-5xl mx-auto flex flex-col gap-3.5 grow min-h-0 relative">
           
-          {/* Multi-Agent 5-Step Visual Stepper Bar */}
-          <div className="w-full bg-white/70 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-xs">
+          {/* Multi-Agent 6-Step Visual Stepper Bar + Active Mode Telemetry Badge */}
+          <div className="w-full bg-white/80 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800/80 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xs">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">Cognitive Pipeline</span>
+                {currentActiveMode === 'technical' && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50 text-[10px] font-bold">
+                    <Wrench className="w-3 h-3" /> Technical Blueprint Mode
+                  </span>
+                )}
+                {currentActiveMode === 'creative' && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50 text-[10px] font-bold">
+                    <Palette className="w-3 h-3" /> Creative Story Mode
+                  </span>
+                )}
+                {!currentActiveMode && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
+                    <Zap className="w-3 h-3" /> Auto Classifier Active
+                  </span>
+                )}
+              </div>
+
+              {/* Mode Selector Pill Buttons */}
+              <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-850 p-1 rounded-xl border border-zinc-200/50 dark:border-zinc-800/50">
+                <button
+                  onClick={() => setSelectedMode('auto')}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                    selectedMode === 'auto'
+                      ? 'bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-2xs border border-zinc-200/50 dark:border-zinc-700/50'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  }`}
+                  title="Auto Mode: AI classifies technical vs creative automatically"
+                >
+                  ⚡ Auto
+                </button>
+                <button
+                  onClick={() => setSelectedMode('technical')}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                    selectedMode === 'technical'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  }`}
+                  title="Force Technical Mode: Architect blueprints, algorithms & code"
+                >
+                  🛠️ Technical
+                </button>
+                <button
+                  onClick={() => setSelectedMode('creative')}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                    selectedMode === 'creative'
+                      ? 'bg-purple-600 text-white shadow-2xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  }`}
+                  title="Force Creative Mode: Stories, mnemonics, narratives & brainstorming"
+                >
+                  🎨 Creative
+                </button>
+              </div>
+            </div>
+
+            {/* Stepper Nodes */}
             <div className="flex items-center justify-between gap-1 overflow-x-auto custom-scrollbar py-1">
               {PIPELINE_STEPS.map((step, idx) => {
                 const isActive = activeStepIdx === idx;
                 const isPassed = activeStepIdx > idx;
 
                 return (
-                  <div key={step.id} className="flex items-center gap-1.5 flex-1 min-w-[100px]">
-                    <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all duration-300 w-full ${
-                      isActive 
-                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20' 
-                        : isPassed 
-                          ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/40' 
-                          : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-600 border-zinc-200/60 dark:border-zinc-800/60'
-                    }`}>
+                  <div key={step.id} className="flex items-center gap-1 flex-1 min-w-[95px]">
+                    <button
+                      onClick={() => setSelectedStepModal(step)}
+                      className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all duration-300 w-full text-left cursor-pointer hover:scale-[1.02] ${
+                        isActive 
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20' 
+                          : isPassed 
+                            ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/40' 
+                            : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-600 border-zinc-200/60 dark:border-zinc-800/60'
+                      }`}
+                    >
                       {isActive ? (
                         <RefreshCw className="w-3 h-3 animate-spin text-white flex-shrink-0" />
                       ) : isPassed ? (
@@ -265,7 +385,7 @@ export const ChatConsole: React.FC = () => {
                         <span className="truncate leading-none">{step.label}</span>
                         <span className={`text-[9px] truncate mt-0.5 font-normal ${isActive ? 'text-indigo-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{step.desc}</span>
                       </div>
-                    </div>
+                    </button>
                     {idx < PIPELINE_STEPS.length - 1 && (
                       <span className="text-zinc-300 dark:text-zinc-700 text-xs flex-shrink-0">›</span>
                     )}
@@ -415,13 +535,13 @@ export const ChatConsole: React.FC = () => {
 
             {/* Starter Chips Empty State */}
             {messages.length === 0 && !isProcessing && phase !== 'ERROR' && (
-              <div className="flex flex-col items-center justify-center py-6 md:py-10 my-auto">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 mb-4 animate-bounce">
+              <div className="flex flex-col items-center justify-center py-6 md:py-8 my-auto">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 mb-3 animate-bounce">
                   <Sparkles className="w-7 h-7 text-white" />
                 </div>
                 <h2 className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">Chimera Cognition OS</h2>
-                <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 max-w-md text-center mt-1.5 mb-8">
-                  Multi-agent cognitive engine. Select a starter prompt below or type your custom objective.
+                <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 max-w-md text-center mt-1 mb-6">
+                  Multi-agent cognitive engine. Select a starter prompt or type your objective.
                 </p>
 
                 {/* Grid of Starter Cards */}
@@ -429,12 +549,21 @@ export const ChatConsole: React.FC = () => {
                   {STARTER_CHIPS.map((chip, idx) => (
                     <button
                       key={idx}
-                      onClick={() => handlePromptSubmit(chip.prompt)}
-                      className="group text-left p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col gap-1.5 cursor-pointer backdrop-blur-sm"
+                      onClick={() => handlePromptSubmit(chip.prompt, chip.mode as any)}
+                      className="group text-left p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col gap-1.5 cursor-pointer backdrop-blur-sm hover:-translate-y-0.5"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">{chip.icon}</span>
-                        <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{chip.title}</span>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">{chip.icon}</span>
+                          <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{chip.title}</span>
+                        </div>
+                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                          chip.mode === 'technical' 
+                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40' 
+                            : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/40'
+                        }`}>
+                          {chip.mode}
+                        </span>
                       </div>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">{chip.desc}</p>
                     </button>
@@ -466,7 +595,7 @@ export const ChatConsole: React.FC = () => {
           )}
 
           {/* Prompt Form Entry */}
-          <form onSubmit={handleSubmit} className="relative pb-4 pt-2">
+          <form onSubmit={handleSubmit} className="relative pb-4 pt-1">
             <div className="bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-lg hover:shadow-xl dark:shadow-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-2.5 backdrop-blur-md transition-all duration-300">
               <div className="flex items-end gap-2">
                 <textarea 
@@ -503,12 +632,63 @@ export const ChatConsole: React.FC = () => {
               
               <div className="flex items-center justify-between px-4 pt-1.5 pb-0.5 text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
                 <span>Enter to submit • Shift + Enter for new line</span>
-                <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
+                <span className="flex items-center gap-2">
+                  <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
+                  <span>• Mode: <strong className="uppercase">{selectedMode}</strong></span>
+                </span>
               </div>
             </div>
           </form>
         </main>
       </div>
+
+      {/* Agent Telemetry Step Inspector Modal */}
+      {selectedStepModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-2xl w-full max-w-md font-sans relative">
+            <button 
+              onClick={() => setSelectedStepModal(null)}
+              className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold">
+                <Info className="w-5 h-5" />
+              </div>
+              <div className="flex flex-col">
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">{selectedStepModal.label} Node</h3>
+                <span className="text-xs text-zinc-400 dark:text-zinc-500 font-mono">{selectedStepModal.desc}</span>
+              </div>
+            </div>
+
+            <div className="space-y-3 text-xs mb-6">
+              <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between">
+                <span className="text-zinc-400 font-semibold uppercase text-[10px]">Model Assignment</span>
+                <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{selectedStepModal.model}</span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between">
+                <span className="text-zinc-400 font-semibold uppercase text-[10px]">Temperature</span>
+                <span className="font-mono font-bold text-zinc-800 dark:text-zinc-200">{selectedStepModal.temp}</span>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800/60">
+                <span className="text-zinc-400 font-semibold uppercase text-[10px] block mb-1">Node Mission</span>
+                <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed font-sans">{selectedStepModal.mission}</p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setSelectedStepModal(null)}
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition-colors"
+            >
+              Close Telemetry
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Mind View Sidebar */}
       <MindView currentPhase={phase} isOpen={isMindViewOpen} onClose={() => setIsMindViewOpen(false)} />

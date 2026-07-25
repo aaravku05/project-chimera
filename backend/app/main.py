@@ -157,6 +157,7 @@ class CognitionRequest(BaseModel):
     session_id: str = Field(...)
     workspace_id: str = Field(...)
     use_global_memory: bool = True
+    mode: str = Field(default="auto", description="Execution mode: auto, technical, or creative.")
 
 
 @app.post("/api/cognition/stream", tags=["cognition"])
@@ -205,7 +206,7 @@ async def cognition_stream(
         final_synthesis = ""
         current_phase = ""
         try:
-            async for chunk_json in orchestrator.run_pipeline(req.prompt, history, req.use_global_memory):
+            async for chunk_json in orchestrator.run_pipeline(req.prompt, history, req.use_global_memory, mode=req.mode):
                 if await request.is_disconnected():
                     break
 
