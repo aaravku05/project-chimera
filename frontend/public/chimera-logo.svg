@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="1600" height="400" fill="none">
+  <defs>
+    <!-- Ultra High-Definition Magenta-Purple-Indigo Multi-Stop Gradient -->
+    <linearGradient id="chimeraHdSphereGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0abfc"/>
+      <stop offset="25%" stop-color="#d946ef"/>
+      <stop offset="65%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+
+    <!-- Radial High-Fidelity Glow Filter -->
+    <filter id="hdGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16" result="blur1" />
+      <feGaussianBlur stdDeviation="32" result="blur2" />
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- High-Res Glowing Sphere Mark -->
+  <circle cx="120" cy="180" r="72" fill="url(#chimeraHdSphereGrad)" filter="url(#hdGlow)" />
+
+  <!-- Ultra-Crisp Typography: CHIMERA -->
+  <text x="240" y="215" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="160" fill="#ffffff" letter-spacing="4">CHIMERA</text>
+
+  <!-- Monospace Subtitle: COGNITION ENGINE -->
+  <text x="250" y="305" font-family="'JetBrains Mono', ui-monospace, 'Courier New', monospace" font-weight="800" font-size="48" fill="#a5b4fc" letter-spacing="14">COGNITION ENGINE</text>
+</svg>
