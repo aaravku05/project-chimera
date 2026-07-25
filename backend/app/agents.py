@@ -344,6 +344,7 @@ async def run_engineer_agent(user_prompt: str, divergent_output: str, chat_histo
             "5. VOICE: Match the tone the user requested (funny, dark, intense, whimsical, etc.).\n\n"
             "FORBIDDEN\n"
             "- TECHNICAL FORMAT: Do NOT produce system architectures, blueprints, execution protocols, module numbers, or engineering jargon. Write like a WRITER, not an engineer.\n"
+            "- MEMO/EMAIL HEADERS: Do NOT format stories as 'INTERNAL MEMORANDUM', 'TO/FROM', or corporate emails unless the user explicitly requested an email format. Write standard narrative prose with scenes, dialogue, and story paragraphs.\n"
             "- OUTLINES: Do NOT produce an outline or plan. Write the actual finished creative piece.\n"
             "- DRY LISTS: Do NOT list formulas in a table. Embed them naturally inside dialogue, narration, or plot events.\n\n"
             "OUTPUT CONTRACT\n"

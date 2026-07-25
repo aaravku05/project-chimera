@@ -261,7 +261,7 @@ class ChimeraOrchestrator:
                 "4. EMBED ALL CONTENT: Ensure every formula, fact, or concept the user wanted is naturally woven into the piece — not listed in a table or footnote.\n\n"
                 "FORBIDDEN\n"
                 "- TECHNICAL FORMAT: Do NOT produce system architectures, technical blueprints, execution protocols, module headers, or engineering jargon. Output the creative piece ONLY.\n"
-                "- HEADERS LIKE 'PROJECT CHIMERA: EXECUTIVE DECISION': Absolutely forbidden. Write the actual creative content.\n"
+                "- HEADERS LIKE 'PROJECT CHIMERA: EXECUTIVE DECISION' OR 'INTERNAL MEMORANDUM': Absolutely forbidden. Do NOT format as corporate emails or memos. Write standard narrative prose, story paragraphs, or dialogue.\n"
                 "- DRY FORMULA LISTS: Never list formulas in a table or bullet list. They must live inside the narrative.\n"
                 "- SUMMARIZING: Do NOT summarize the creative piece. Output the FULL, complete piece.\n\n"
                 "OUTPUT CONTRACT\n"
