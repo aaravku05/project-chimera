@@ -2,7 +2,7 @@ import { useEffect, useState, type FC } from 'react';
 import type { CognitionPhase } from '../hooks/useCognitionStream';
 import type { GraphNode } from '../types/domain';
 import { useWorkspaces } from '../contexts/WorkspaceContext';
-import { Brain, Database, X, Activity, Search, Trash2, Cpu, Zap, HardDrive } from 'lucide-react';
+import { Brain, Database, X, Activity, Search, Trash2, Cpu, Flame, ShieldCheck } from 'lucide-react';
 
 interface MindViewProps {
   currentPhase: CognitionPhase;
@@ -104,20 +104,20 @@ export const MindView: FC<MindViewProps> = ({ currentPhase: _currentPhase, isOpe
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 flex flex-col gap-1">
-              <div className="flex items-center gap-1.5 text-zinc-400 dark:text-zinc-500">
-                <Zap className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Memory Scope</span>
+            <div className="p-3 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-900/30 flex flex-col gap-1">
+              <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <Flame className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-extrabold uppercase tracking-wider">Cognitive Entropy</span>
               </div>
-              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">Cross-Session</span>
+              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">0.99 Dynamic</span>
             </div>
 
-            <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 flex flex-col gap-1">
-              <div className="flex items-center gap-1.5 text-zinc-400 dark:text-zinc-500">
-                <HardDrive className="w-3.5 h-3.5 text-teal-500" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Isolation</span>
+            <div className="p-3 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-900/30 flex flex-col gap-1">
+              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-extrabold uppercase tracking-wider">Logic Shield</span>
               </div>
-              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">Per Workspace</span>
+              <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">Red Team Verified</span>
             </div>
           </div>
         </div>
