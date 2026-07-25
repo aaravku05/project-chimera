@@ -134,12 +134,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 onClick={() => setActiveSessionId(session.id)}
                 className={`group w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-200 ${
                   activeSessionId === session.id 
-                    ? 'bg-indigo-50/80 dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 border-l-4 border-indigo-500 border-y border-r border-indigo-200/50 dark:border-zinc-800/80 font-bold shadow-xs' 
-                    : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900/40 hover:text-zinc-900 dark:hover:text-zinc-100 border border-transparent'
+                    ? 'bg-zinc-100 dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 border border-zinc-200/50 dark:border-zinc-800/50 font-semibold' 
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/30 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >
                 <div className="flex items-center gap-2.5 overflow-hidden">
-                  <MessageSquare className={`w-3.5 h-3.5 flex-shrink-0 ${activeSessionId === session.id ? 'text-indigo-500' : 'text-zinc-400 dark:text-zinc-400'}`} />
+                  <MessageSquare className={`w-3.5 h-3.5 flex-shrink-0 ${activeSessionId === session.id ? 'text-indigo-500' : 'text-zinc-400 dark:text-zinc-500'}`} />
                   <span className="truncate text-xs">{session.title}</span>
                 </div>
                 
