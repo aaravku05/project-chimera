@@ -109,19 +109,6 @@ export const MindView: FC<MindViewProps> = ({ currentPhase, isOpen, onClose }) =
             {/* Visual connecting thread */}
             <div className="absolute top-10 bottom-10 left-6 w-[2px] bg-zinc-200 dark:bg-zinc-800/50 z-0"></div>
 
-            {/* PRINCIPAL */}
-            <div className={`relative z-10 flex gap-4 p-3 rounded-2xl border transition-all duration-300 ${isPrincipal ? 'bg-amber-500/10 border-amber-400/50 shadow-md shadow-amber-500/5 scale-[1.02]' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 opacity-60'}`}>
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isPrincipal ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400'}`}>
-                <Search className="w-4.5 h-4.5" />
-              </div>
-              <div className="flex flex-col">
-                <span className={`text-xs font-bold ${isPrincipal ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
-                  1. Principal
-                </span>
-                <span className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-0.5">Reframes true objective</span>
-              </div>
-            </div>
-
             {/* ARCHIVIST */}
             <div className={`relative z-10 flex gap-4 p-3 rounded-2xl border transition-all duration-300 ${isArchivist ? 'bg-teal-500/10 border-teal-400/50 shadow-md shadow-teal-500/5 scale-[1.02]' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 opacity-60'}`}>
               <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isArchivist ? 'bg-teal-500 text-white shadow-lg shadow-teal-500/20' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400'}`}>
@@ -129,9 +116,22 @@ export const MindView: FC<MindViewProps> = ({ currentPhase, isOpen, onClose }) =
               </div>
               <div className="flex flex-col">
                 <span className={`text-xs font-bold ${isArchivist ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
-                  2. Archivist
+                  1. Archivist
                 </span>
                 <span className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-0.5">Fetches semantic context</span>
+              </div>
+            </div>
+
+            {/* PRINCIPAL */}
+            <div className={`relative z-10 flex gap-4 p-3 rounded-2xl border transition-all duration-300 ${isPrincipal ? 'bg-amber-500/10 border-amber-400/50 shadow-md shadow-amber-500/5 scale-[1.02]' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 opacity-60'}`}>
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isPrincipal ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400'}`}>
+                <Search className="w-4.5 h-4.5" />
+              </div>
+              <div className="flex flex-col">
+                <span className={`text-xs font-bold ${isPrincipal ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}>
+                  2. Principal
+                </span>
+                <span className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-0.5">Reframes true objective</span>
               </div>
             </div>
 

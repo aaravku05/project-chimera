@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Shield, Check, Settings2, X, Trash2 } from 'lucide-react';
+import { Shield, Check, Settings2, X, Trash2, ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
 export const AdminDashboard: React.FC = () => {
   const { token, user } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchUsers();
@@ -109,9 +111,17 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-8">
       <div className="max-w-6xl mx-auto">
-        <div className="flex items-center gap-4 mb-8 border-b border-zinc-800 pb-4">
-          <Shield className="w-8 h-8 text-emerald-500" />
-          <h1 className="text-3xl font-bold uppercase tracking-widest text-emerald-400">Admin Override</h1>
+        <div className="flex items-center justify-between mb-8 border-b border-zinc-800 pb-4">
+          <div className="flex items-center gap-4">
+            <Shield className="w-8 h-8 text-emerald-500" />
+            <h1 className="text-3xl font-bold uppercase tracking-widest text-emerald-400">Admin Override</h1>
+          </div>
+          <button
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-xl text-xs font-bold text-zinc-300 hover:text-white transition-all"
+          >
+            <ArrowLeft className="w-4 h-4" /> Return to Terminal
+          </button>
         </div>
 
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden shadow-2xl">
