@@ -156,7 +156,7 @@ export const ChatConsole: React.FC = () => {
   const activeStepIdx = getActiveStepIndex();
 
   return (
-    <div className="h-screen w-screen flex bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased overflow-hidden relative transition-colors duration-300">
+    <div className="h-screen w-screen flex bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 font-sans antialiased overflow-hidden relative transition-colors duration-300">
       <Toaster position="top-right" />
       
       {/* Background Gradients */}
@@ -169,7 +169,7 @@ export const ChatConsole: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 min-h-0 p-4 md:p-6 relative h-screen bg-white/30 dark:bg-zinc-950/40 backdrop-blur-3xl z-10">
         
         {/* Header */}
-        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-4 bg-white/80 dark:bg-zinc-900/70 border border-white dark:border-zinc-800/50 backdrop-blur-md px-6 py-3.5 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
+        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-3.5 bg-white/80 dark:bg-zinc-900/80 border border-white dark:border-zinc-800/80 backdrop-blur-md px-6 py-3.5 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
               <button 
@@ -183,9 +183,9 @@ export const ChatConsole: React.FC = () => {
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 animate-pulse shadow-[0_0_8px_rgba(99,102,241,0.6)]" />
-                  <h1 className="text-lg md:text-xl font-extrabold tracking-tight bg-gradient-to-r from-zinc-900 via-zinc-800 to-indigo-900 dark:from-zinc-100 dark:via-zinc-300 dark:to-indigo-300 bg-clip-text text-transparent uppercase">Chimera</h1>
+                  <h1 className="text-lg md:text-xl font-extrabold tracking-tight bg-gradient-to-r from-zinc-900 via-zinc-800 to-indigo-900 dark:from-zinc-100 dark:via-zinc-200 dark:to-indigo-300 bg-clip-text text-transparent uppercase">Chimera</h1>
                 </div>
-                <p className="text-[10px] text-zinc-500 dark:text-zinc-500 font-medium tracking-wider uppercase mt-0.5">Cognition System</p>
+                <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium tracking-wider uppercase mt-0.5">Cognition System</p>
               </div>
             </div>
             
@@ -193,16 +193,16 @@ export const ChatConsole: React.FC = () => {
               {user?.role === 'admin' && (
                 <button 
                   onClick={() => navigate('/admin')}
-                  className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold shadow-xs"
+                  className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold shadow-xs"
                 >
-                  <Shield className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Admin Panel</span>
+                  <Shield className="w-3.5 h-3.5 text-indigo-500" /> <span className="hidden sm:inline">Admin Panel</span>
                 </button>
               )}
               
               {messages.length > 0 && (
                 <button 
                   onClick={clearMessages}
-                  className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 hover:text-red-500 transition-colors bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold shadow-xs"
+                  className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-200 hover:text-red-500 transition-colors bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold shadow-xs"
                   title="Clear conversation"
                 >
                   <Eraser className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Clear</span>
@@ -211,69 +211,76 @@ export const ChatConsole: React.FC = () => {
 
               <button
                 onClick={toggleTheme}
-                className="p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-all shadow-xs"
+                className="p-2 text-zinc-600 hover:text-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 transition-all shadow-xs"
                 title="Toggle Theme"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
               
+              {/* Mind View Sidebar Toggle (Desktop & Mobile) */}
               <button 
-                onClick={logout}
-                className="p-2 text-zinc-500 hover:text-red-500 dark:text-zinc-400 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-colors"
-                title="Sign out"
+                onClick={() => setIsMindViewOpen(!isMindViewOpen)}
+                className={`p-2 rounded-xl border transition-all flex items-center justify-center gap-1.5 text-xs font-bold ${
+                  isMindViewOpen 
+                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/20' 
+                    : 'text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
+                }`}
+                title={isMindViewOpen ? "Hide Mind View Sidebar" : "Show Mind View Sidebar"}
               >
-                <LogOut className="w-4 h-4" />
+                <Cpu className="w-4 h-4" /> <span className="hidden lg:inline text-[11px]">{isMindViewOpen ? 'Telemetry On' : 'Telemetry'}</span>
               </button>
               
               <button 
-                onClick={() => setIsMindViewOpen(true)}
-                className="md:hidden p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-colors"
-                title="Mind Status"
+                onClick={logout}
+                className="p-2 text-zinc-600 hover:text-red-500 dark:text-zinc-300 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-zinc-200/50 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 transition-colors"
+                title="Sign out"
               >
-                <Cpu className="w-4 h-4" />
+                <LogOut className="w-4 h-4" />
               </button>
             </div>
           </div>
         </header>
 
-        <main className="w-full max-w-5xl mx-auto flex flex-col gap-4 grow min-h-0 relative">
+        <main className="w-full max-w-5xl mx-auto flex flex-col gap-3.5 grow min-h-0 relative">
           
-          {/* Multi-Agent 5-Step Visual Stepper Bar */}
-          <div className="w-full bg-white/70 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/60 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-xs">
-            <div className="flex items-center justify-between gap-1 overflow-x-auto custom-scrollbar py-1">
-              {PIPELINE_STEPS.map((step, idx) => {
-                const isActive = activeStepIdx === idx;
-                const isPassed = activeStepIdx > idx;
+          {/* Multi-Agent 6-Step Stepper Bar — Rendered ONLY when MindView Sidebar is closed for maximum vertical space! */}
+          {!isMindViewOpen && (
+            <div className="w-full bg-white/80 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800/80 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-xs transition-all">
+              <div className="flex items-center justify-between gap-1.5 overflow-x-auto custom-scrollbar py-0.5">
+                {PIPELINE_STEPS.map((step, idx) => {
+                  const isActive = activeStepIdx === idx;
+                  const isPassed = activeStepIdx > idx;
 
-                return (
-                  <div key={step.id} className="flex items-center gap-1.5 flex-1 min-w-[100px]">
-                    <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all duration-300 w-full ${
-                      isActive 
-                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20' 
-                        : isPassed 
-                          ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/40' 
-                          : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-600 border-zinc-200/60 dark:border-zinc-800/60'
-                    }`}>
-                      {isActive ? (
-                        <RefreshCw className="w-3 h-3 animate-spin text-white flex-shrink-0" />
-                      ) : isPassed ? (
-                        <CheckCircle2 className="w-3 h-3 text-indigo-500 flex-shrink-0" />
-                      ) : (
-                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700 flex-shrink-0" />
-                      )}
-                      <div className="flex flex-col truncate">
-                        <span className="truncate leading-none">{step.label}</span>
-                        <span className={`text-[9px] truncate mt-0.5 font-normal ${isActive ? 'text-indigo-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{step.desc}</span>
+                  return (
+                    <div key={step.id} className="flex items-center gap-1.5 flex-1 min-w-[105px]">
+                      <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all duration-300 w-full ${
+                        isActive 
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20 ring-2 ring-indigo-500/30' 
+                          : isPassed 
+                            ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/60' 
+                            : 'bg-zinc-50 dark:bg-zinc-900/80 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800'
+                      }`}>
+                        {isActive ? (
+                          <RefreshCw className="w-3 h-3 animate-spin text-white flex-shrink-0" />
+                        ) : isPassed ? (
+                          <CheckCircle2 className="w-3 h-3 text-indigo-500 flex-shrink-0" />
+                        ) : (
+                          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600 flex-shrink-0" />
+                        )}
+                        <div className="flex flex-col truncate">
+                          <span className="truncate leading-none">{step.label}</span>
+                          <span className={`text-[9px] truncate mt-0.5 font-normal ${isActive ? 'text-indigo-100' : 'text-zinc-500 dark:text-zinc-400'}`}>{step.desc}</span>
+                        </div>
                       </div>
+                      {idx < PIPELINE_STEPS.length - 1 && (
+                        <span className="text-zinc-300 dark:text-zinc-700 text-xs flex-shrink-0">›</span>
+                      )}
                     </div>
-                    {idx < PIPELINE_STEPS.length - 1 && (
-                      <span className="text-zinc-300 dark:text-zinc-700 text-xs flex-shrink-0">›</span>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Interactive Chat Board */}
           <div 
@@ -294,20 +301,20 @@ export const ChatConsole: React.FC = () => {
                         <div className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-center">
                           <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                         </div>
-                        <span className="text-[11px] font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">Synthesis Engine</span>
+                        <span className="text-[11px] font-extrabold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Synthesis Engine</span>
                       </div>
                       
                       <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button 
                           onClick={() => handleCopy(msg.content)} 
-                          className="p-1.5 bg-zinc-50 dark:bg-zinc-850 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 border border-zinc-200/40 dark:border-zinc-800/40 transition-colors" 
+                          className="p-1.5 bg-zinc-50 dark:bg-zinc-850 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 border border-zinc-200/40 dark:border-zinc-800/40 transition-colors" 
                           title="Copy text"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
                         <button 
                           onClick={() => handleExport(msg.content, idx)} 
-                          className="p-1.5 bg-zinc-50 dark:bg-zinc-850 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 border border-zinc-200/40 dark:border-zinc-800/40 transition-colors" 
+                          className="p-1.5 bg-zinc-50 dark:bg-zinc-850 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 border border-zinc-200/40 dark:border-zinc-800/40 transition-colors" 
                           title="Export as document"
                         >
                           <Download className="w-3.5 h-3.5" />
@@ -315,7 +322,7 @@ export const ChatConsole: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="prose dark:prose-invert prose-indigo max-w-none text-zinc-700 dark:text-zinc-300 text-sm md:text-base leading-relaxed font-sans">
+                    <div className="prose dark:prose-invert prose-indigo max-w-none text-zinc-800 dark:text-zinc-200 text-sm md:text-base leading-relaxed font-sans">
                       <ReactMarkdown
                         components={{
                           code(props) {
@@ -324,11 +331,11 @@ export const ChatConsole: React.FC = () => {
                             const codeContent = String(children).replace(/\n$/, '');
                             return match ? (
                               <div className="my-3 rounded-xl overflow-hidden border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-                                <div className="flex items-center justify-between px-4 py-2 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200/60 dark:border-zinc-800/60 text-xs text-zinc-500 font-mono">
+                                <div className="flex items-center justify-between px-4 py-2 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200/60 dark:border-zinc-800/60 text-xs text-zinc-600 dark:text-zinc-300 font-mono">
                                   <span className="uppercase text-[11px] tracking-wider font-semibold">{match[1]}</span>
                                   <button
                                     onClick={() => handleCopy(codeContent)}
-                                    className="flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                                    className="flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
                                   >
                                     <Copy className="w-3 h-3" /> Copy
                                   </button>
@@ -366,10 +373,10 @@ export const ChatConsole: React.FC = () => {
                   <div className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-center">
                     <RefreshCw className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 animate-spin" />
                   </div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-500">Compiling Solution...</span>
+                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Compiling Solution...</span>
                 </div>
                 
-                <div className="prose dark:prose-invert prose-indigo max-w-none text-zinc-700 dark:text-zinc-300 text-sm md:text-base leading-relaxed font-sans">
+                <div className="prose dark:prose-invert prose-indigo max-w-none text-zinc-800 dark:text-zinc-200 text-sm md:text-base leading-relaxed font-sans">
                   <ReactMarkdown
                     components={{
                       code(props) {
@@ -420,23 +427,23 @@ export const ChatConsole: React.FC = () => {
                   <Sparkles className="w-7 h-7 text-white" />
                 </div>
                 <h2 className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">Chimera Cognition OS</h2>
-                <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 max-w-md text-center mt-1.5 mb-8">
+                <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 max-w-md text-center mt-1.5 mb-8 font-medium">
                   Multi-agent cognitive engine. Select a starter prompt below or type your custom objective.
                 </p>
 
                 {/* Grid of Starter Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl px-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 w-full max-w-2xl px-2">
                   {STARTER_CHIPS.map((chip, idx) => (
                     <button
                       key={idx}
                       onClick={() => handlePromptSubmit(chip.prompt)}
-                      className="group text-left p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col gap-1.5 cursor-pointer backdrop-blur-sm"
+                      className="group text-left p-4 rounded-2xl bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col gap-1.5 cursor-pointer backdrop-blur-sm"
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-base">{chip.icon}</span>
                         <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{chip.title}</span>
                       </div>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">{chip.desc}</p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-300 leading-snug">{chip.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -458,17 +465,17 @@ export const ChatConsole: React.FC = () => {
           {showScrollBottom && (
             <button
               onClick={() => scrollToBottom('smooth')}
-              className="absolute bottom-24 right-6 p-2.5 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition-all z-20 animate-fade-in"
+              className="absolute bottom-24 right-6 p-2.5 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition-all z-20 animate-fade-in cursor-pointer"
               title="Scroll to bottom"
             >
               <ArrowDown className="w-4 h-4" />
             </button>
           )}
 
-          {/* Prompt Form Entry */}
+          {/* Prompt Form Entry (Spacious Padded Container) */}
           <form onSubmit={handleSubmit} className="relative pb-4 pt-2">
-            <div className="bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-lg hover:shadow-xl dark:shadow-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-2.5 backdrop-blur-md transition-all duration-300">
-              <div className="flex items-end gap-2">
+            <div className="bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl hover:shadow-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-3.5 backdrop-blur-md transition-all duration-300">
+              <div className="flex items-end gap-3">
                 <textarea 
                   ref={textareaRef}
                   value={input}
@@ -477,33 +484,39 @@ export const ChatConsole: React.FC = () => {
                   disabled={isProcessing}
                   rows={1}
                   placeholder="Ask Chimera to architect, brainstorm, write, or audit anything..."
-                  className="grow bg-transparent text-sm text-zinc-900 dark:text-zinc-100 pl-4 py-2.5 focus:outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500 resize-none max-h-32 min-h-[40px]"
+                  className="grow bg-transparent text-sm text-zinc-900 dark:text-zinc-100 pl-3 py-2.5 focus:outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-400 resize-none max-h-32 min-h-[44px]"
                 />
                 
-                {/* Global Knowledge Toggle */}
+                {/* Prominent Memory Active Toggle */}
                 <button 
                   type="button"
                   onClick={() => setUseGlobalMemory(!useGlobalMemory)}
-                  className={`p-2.5 rounded-xl border transition-all flex items-center justify-center flex-shrink-0 ${useGlobalMemory ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/40' : 'bg-transparent text-zinc-400 dark:text-zinc-600 border-zinc-200 dark:border-zinc-800'}`}
+                  className={`px-3 py-2.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-bold flex-shrink-0 cursor-pointer ${
+                    useGlobalMemory 
+                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/20' 
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                  }`}
                   title={useGlobalMemory ? "Cross-session memory enabled" : "Temporary sandbox session"}
                   disabled={isProcessing}
                 >
                   <Brain className="w-4 h-4" />
+                  <span className="hidden sm:inline">{useGlobalMemory ? 'Memory ON' : 'Sandbox'}</span>
                 </button>
 
                 {/* Send Button */}
                 <button 
                   type="submit" 
                   disabled={isProcessing || !input.trim()}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-400 p-2.5 rounded-xl transition-all shadow-md shadow-indigo-600/10 cursor-pointer disabled:cursor-not-allowed flex-shrink-0"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-400 px-4 py-2.5 rounded-xl transition-all shadow-md shadow-indigo-600/20 cursor-pointer disabled:cursor-not-allowed flex-shrink-0 flex items-center gap-1.5 text-xs font-bold"
                 >
                   <Send className="w-4 h-4" />
+                  <span className="hidden sm:inline">Send</span>
                 </button>
               </div>
               
-              <div className="flex items-center justify-between px-4 pt-1.5 pb-0.5 text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
-                <span>Enter to submit • Shift + Enter for new line</span>
-                <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
+              <div className="flex items-center justify-between px-3 pt-2 pb-0.5 text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">
+                <span>Enter to submit • Shift + Enter for newline</span>
+                <span>{useGlobalMemory ? '🧠 Cross-Session Memory Active' : '⚡ Temporary Session'}</span>
               </div>
             </div>
           </form>
