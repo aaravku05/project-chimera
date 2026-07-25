@@ -20,6 +20,8 @@ from typing import AsyncGenerator, List, Optional
 from google.genai import types
 from google.genai.errors import ServerError, ClientError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy.sql.expression import func
 
 from app.agents import (
     client,
@@ -35,7 +37,7 @@ from app.agents import (
     _call_with_retry,
 )
 from app.models.domain import GraphNode, GraphEdge, EdgeRelation
-from app.memory import MemoryGraphService, DivergentMemoryEngine
+from app.memory import MemoryGraphService, DivergentMemoryEngine, NodeModel
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -60,7 +62,6 @@ class ChimeraOrchestrator:
             return []
 
         try:
-            from app.agents import _call_with_retry
 
             extraction_result = await _call_with_retry(
                 model=FLASH_MODEL,
@@ -95,6 +96,19 @@ class ChimeraOrchestrator:
                     continue
 
                 node = GraphNode(workspace_id=self.workspace_id, label=label, content=content)
+                # Deduplicate: check for existing node with same label (case-insensitive)
+                existing_stmt = select(NodeModel).where(
+                    NodeModel.workspace_id == self.workspace_id,
+                    func.lower(NodeModel.label) == label.lower()
+                ).limit(1)
+                existing = (await self.db_session.execute(existing_stmt)).scalar_one_or_none()
+                if existing:
+                    # Boost weight instead of creating a duplicate
+                    existing.weight = min(existing.weight + 0.5, 100.0)
+                    await self.db_session.commit()
+                    stored_nodes.append(existing.to_domain())
+                    continue
+
                 await graph_service.add_concept(node)
                 stored_nodes.append(node)
 
@@ -115,18 +129,31 @@ class ChimeraOrchestrator:
             logger.warning(f"[Chimera Memory] Concept extraction failed (non-fatal): {e}")
             return []
 
-    async def _get_memory_leaps(self) -> List[GraphNode]:
+    async def _get_memory_leaps(self, user_prompt: str = "") -> List[GraphNode]:
         """Fetch associative leaps from the memory graph for the Divergent Agent."""
         if not self.db_session or not self.workspace_id:
             return []
 
         try:
+            # Try keyword-based lookup first for relevant associative leaps
+            core_concept_id = "__random__"
+            if user_prompt:
+                keywords = [w for w in user_prompt.lower().split() if len(w) > 3][:5]
+                for keyword in keywords:
+                    stmt = select(NodeModel).where(
+                        NodeModel.workspace_id == self.workspace_id,
+                        func.lower(NodeModel.label).contains(keyword)
+                    ).limit(1)
+                    result = await self.db_session.execute(stmt)
+                    match = result.scalar_one_or_none()
+                    if match:
+                        core_concept_id = match.id
+                        break
+
             engine = DivergentMemoryEngine(self.db_session)
             leaps = []
-            # Do 2-3 random walks to gather diverse concepts
             for _ in range(3):
-                # Use a dummy ID to trigger the random fallback
-                leap = await engine.get_associative_leaps("__random__", self.workspace_id, distraction_probability=0.5)
+                leap = await engine.get_associative_leaps(core_concept_id, self.workspace_id, distraction_probability=0.5)
                 if leap and leap not in leaps:
                     leaps.append(leap)
             return leaps
@@ -149,6 +176,9 @@ class ChimeraOrchestrator:
         truncated_history = []
         for msg in chat_history[-10:]:
             content = msg.get('content', '')
+            # Cap each message to 500 chars to prevent context window overflow
+            if len(content) > 500:
+                content = content[:500] + "... [truncated]"
             truncated_history.append({'role': msg.get('role', 'user'), 'content': content})
             
         prompt_type = await classify_prompt(user_prompt)
@@ -172,7 +202,7 @@ class ChimeraOrchestrator:
 
         # Fetch associative leaps from memory graph (if enabled)
         yield json.dumps({"phase": "ARCHIVIST_RETRIEVAL"})
-        associative_leaps = await self._get_memory_leaps() if use_global_memory else []
+        associative_leaps = await self._get_memory_leaps(user_prompt) if use_global_memory else []
 
         # ── 1. PRINCIPAL NODE (Meta-Reasoning) ──
         yield json.dumps({"phase": "PRINCIPAL_ANALYSIS"})
@@ -208,7 +238,9 @@ class ChimeraOrchestrator:
             
             if '"status": "FATAL"' in contrarian_output or '"status":"FATAL"' in contrarian_output:
                 logger.info(f"[Chimera Iteration] Red Team found FATAL flaw on iteration {iteration}. Looping.")
-                true_objective = f"PREVIOUS FAILURE:\n{contrarian_output}\n\nORIGINAL OBJECTIVE:\n{principal_output}\n\nFix the fundamental flaws in your next approach."
+                # Extract only the key failure points to prevent exponential prompt growth
+                failure_summary = contrarian_output[:800].rsplit('\n', 1)[0]
+                true_objective = f"PREVIOUS FAILURE (summary):\n{failure_summary}\n\nORIGINAL OBJECTIVE:\n{principal_output}\n\nFix the fundamental flaws identified above."
                 if iteration >= max_iterations:
                     break
                 continue
@@ -254,13 +286,20 @@ class ChimeraOrchestrator:
 
         history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in truncated_history])
         
+        # Cap intermediate agent outputs to prevent context window overflow
+        # Contrarian is kept fuller since it contains the critical PASS/FATAL verdict
+        def _cap(text: str, limit: int = 2000) -> str:
+            if len(text) <= limit:
+                return text
+            return text[:limit].rsplit('\n', 1)[0] + "\n... [output truncated for synthesis]"
+
         full_synthesis_prompt = (
             f"CONVERSATION HISTORY:\n{history_context}\n\n"
             f"USER'S LATEST CHALLENGE: {user_prompt}\n\n"
-            f"--- PRINCIPAL NODE REFRAMING ---\n{principal_output}\n\n"
-            f"--- DIVERGENT IDEAS ---\n{divergent_output}\n\n"
-            f"--- ENGINEER'S PLAN ---\n{engineer_output}\n\n"
-            f"--- CONTRARIAN'S WARNINGS ---\n{contrarian_output}\n"
+            f"--- PRINCIPAL NODE REFRAMING ---\n{_cap(principal_output, 1000)}\n\n"
+            f"--- DIVERGENT IDEAS ---\n{_cap(divergent_output, 2000)}\n\n"
+            f"--- ENGINEER'S PLAN ---\n{_cap(engineer_output, 3000)}\n\n"
+            f"--- CONTRARIAN'S WARNINGS ---\n{_cap(contrarian_output, 2500)}\n"
         )
 
         # ── RAM PROTECTION ──

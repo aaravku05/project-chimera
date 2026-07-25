@@ -28,8 +28,10 @@ logger = logging.getLogger(__name__)
 client = genai.Client(api_key=settings.google_api_key)
 
 # Model configuration — using lightweight models for free-tier compatibility
+# Flash Lite: Used for all intermediate agents (cheap, fast, 1500 RPD free)
+# 2.0 Flash: Used ONLY for Executive Synthesis (the user-facing output)
 FLASH_MODEL = "gemini-flash-lite-latest"
-PRO_MODEL = "gemini-flash-lite-latest"
+PRO_MODEL = "gemini-2.0-flash"
 
 
 # ---------------------------------------------------------------------------
@@ -63,6 +65,7 @@ async def classify_prompt(prompt: str) -> str:
         "'simple' (everyday questions with straightforward answers: recipes, definitions, factual lookups, common knowledge, how-to guides for daily tasks, general knowledge questions) or "
         "'technical' (asking for math, code, programming, algorithms, system architecture, factual engineering, objective tasks) or "
         "'creative' (asking for new ideas, brainstorming, open-ended strategy, marketing, writing, conceptual design, complex problem-solving). "
+        "PRIORITY RULE: If the user asks you to WRITE, CREATE, GENERATE, COMPOSE, or TELL a story, poem, essay, song, analogy, or narrative, ALWAYS classify as 'creative' — even if the subject matter is technical (e.g., 'write a story about physics formulas' = creative). "
         "If the prompt is a mundane, everyday question that any person could answer simply, classify as 'simple'. "
         "If the prompt requires invention, judgement, strategy or multiple valid solutions, classify as 'creative'. "
         "If it has a single objectively correct technical answer or implementation, classify as 'technical'. "
@@ -75,6 +78,7 @@ async def classify_prompt(prompt: str) -> str:
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.0,
+                max_output_tokens=10,
                 system_instruction=system_instruction,
             ),
         )
@@ -111,6 +115,7 @@ async def _call_with_retry(
             )
             return response.text or ""
         except (ServerError, ClientError) as e:
+            error_str = str(e).lower()
             error_code = getattr(e, "status", None) or str(e)
             is_retryable = any(
                 code in str(e)
@@ -125,8 +130,12 @@ async def _call_with_retry(
                 )
                 await asyncio.sleep(wait_time)
             else:
-                if "400" in str(e) or "safety" in str(e).lower():
-                    raise ValueError("[SAFETY_BLOCK] Your request triggered AI safety filters or was invalid. Please rephrase.")
+                # Distinguish safety blocks from generic API errors
+                is_safety = any(kw in error_str for kw in ["safety", "blocked", "harmful", "recitation"])
+                if is_safety:
+                    raise ValueError("[SAFETY_BLOCK] Your request was blocked by AI safety filters. Please rephrase your prompt.")
+                if "400" in str(e):
+                    raise ValueError(f"[API_ERROR] Bad request sent to the AI model. This is likely a bug. Details: {error_code}")
                 raise
     return ""  # Should never reach here
 
@@ -159,6 +168,7 @@ async def run_trivial_response(prompt: str) -> str:
         contents=f"User says: {prompt}",
         config=types.GenerateContentConfig(
             temperature=0.5,
+            max_output_tokens=500,
             system_instruction=system_instruction,
         ),
     )
@@ -190,6 +200,7 @@ async def run_simple_response(prompt: str) -> str:
         contents=f"User asks: {prompt}",
         config=types.GenerateContentConfig(
             temperature=0.5,
+            max_output_tokens=1000,
             system_instruction=system_instruction,
         ),
     )
@@ -247,6 +258,7 @@ async def run_principal_agent(prompt: str, prompt_type: str = "technical") -> st
         contents=f"User's raw prompt: {prompt}",
         config=types.GenerateContentConfig(
             temperature=0.4 if prompt_type == "creative" else 0.2,
+            max_output_tokens=500,
             system_instruction=system_instruction,
         ),
     )
@@ -309,6 +321,7 @@ async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode], c
         contents=full_prompt,
         config=types.GenerateContentConfig(
             temperature=temperature,
+            max_output_tokens=2000,
             system_instruction=system_instruction,
         ),
     )
@@ -366,6 +379,7 @@ async def run_engineer_agent(user_prompt: str, divergent_output: str, chat_histo
         ),
         config=types.GenerateContentConfig(
             temperature=temperature,
+            max_output_tokens=4000,
             system_instruction=system_instruction,
         ),
     )
@@ -423,6 +437,7 @@ async def run_contrarian_agent(user_prompt: str, engineer_output: str, divergent
         ),
         config=types.GenerateContentConfig(
             temperature=temperature,
+            max_output_tokens=2000,
             system_instruction=system_instruction,
         ),
     )

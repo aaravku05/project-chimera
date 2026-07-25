@@ -233,8 +233,11 @@ async def cognition_stream(
         except Exception as e:
             import traceback
             logger.error(f"[Chimera Pipeline] Error: {traceback.format_exc()}")
-            error_msg = "An error occurred while processing your request. Please try again."
-            yield f"data: {json.dumps({'type': 'chunk', 'text': error_msg})}\n\n"
+            if isinstance(e, ValueError) and ("[SAFETY_BLOCK]" in str(e) or "[API_ERROR]" in str(e)):
+                error_msg = str(e)
+            else:
+                error_msg = "An error occurred while processing your request. Please try again."
+            yield f"data: {json.dumps({'type': 'chunk', 'text': f'⚠️ {error_msg}'})}\n\n"
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
 
