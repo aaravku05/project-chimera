@@ -224,41 +224,41 @@ export const ChatConsole: React.FC = () => {
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 p-4 md:p-6 relative h-screen bg-white/30 dark:bg-zinc-950/40 backdrop-blur-3xl z-10">
         
-        {/* Header */}
-        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-3 bg-white/80 dark:bg-zinc-900/70 border border-white dark:border-zinc-800/50 backdrop-blur-md px-6 py-3.5 rounded-2xl shadow-xl shadow-indigo-500/5 dark:shadow-sm transition-all duration-300">
+        {/* Glassmorphic Header */}
+        <header className="flex-shrink-0 w-full max-w-5xl mx-auto mb-2.5 bg-white/75 dark:bg-zinc-900/75 border border-white/60 dark:border-zinc-800/60 backdrop-blur-xl px-4 py-2.5 rounded-2xl shadow-lg shadow-indigo-500/5 transition-all duration-300">
           <div className="flex justify-between items-center">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <button 
                 onClick={() => setIsSidebarOpen(true)}
-                className="md:hidden p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                className="md:hidden p-1.5 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                 title="Open Sidebar"
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-4.5 h-4.5" />
               </button>
               
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 animate-pulse shadow-[0_0_8px_rgba(99,102,241,0.6)]" />
-                  <h1 className="text-lg md:text-xl font-extrabold tracking-tight bg-gradient-to-r from-zinc-900 via-zinc-800 to-indigo-900 dark:from-zinc-100 dark:via-zinc-300 dark:to-indigo-300 bg-clip-text text-transparent uppercase">Chimera</h1>
+                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 animate-pulse shadow-[0_0_10px_rgba(99,102,241,0.7)]" />
+                  <h1 className="text-base md:text-lg font-extrabold tracking-tight bg-gradient-to-r from-zinc-900 via-zinc-800 to-indigo-900 dark:from-zinc-100 dark:via-zinc-200 dark:to-indigo-300 bg-clip-text text-transparent uppercase">Chimera</h1>
                 </div>
-                <p className="text-[10px] text-zinc-500 dark:text-zinc-500 font-medium tracking-wider uppercase mt-0.5">Cognition System</p>
+                <p className="text-[9px] text-zinc-400 dark:text-zinc-500 font-medium tracking-widest uppercase">Cognition Engine</p>
               </div>
             </div>
             
-            <div className="flex items-center gap-2 md:gap-3">
+            <div className="flex items-center gap-2">
               {user?.role === 'admin' && (
                 <button 
                   onClick={() => navigate('/admin')}
-                  className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold shadow-xs"
+                  className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors bg-white/60 dark:bg-zinc-850/60 px-3 py-1.5 rounded-xl border border-white/40 dark:border-zinc-700/50 text-xs font-semibold backdrop-blur-md shadow-2xs"
                 >
-                  <Shield className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Admin Panel</span>
+                  <Shield className="w-3.5 h-3.5 text-indigo-500" /> <span className="hidden sm:inline">Admin</span>
                 </button>
               )}
               
               {messages.length > 0 && (
                 <button 
                   onClick={clearMessages}
-                  className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300 hover:text-red-500 transition-colors bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold shadow-xs"
+                  className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300 hover:text-red-500 transition-colors bg-white/60 dark:bg-zinc-850/60 px-3 py-1.5 rounded-xl border border-white/40 dark:border-zinc-700/50 text-xs font-semibold backdrop-blur-md shadow-2xs"
                   title="Clear conversation"
                 >
                   <Eraser className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Clear</span>
@@ -267,7 +267,7 @@ export const ChatConsole: React.FC = () => {
 
               <button
                 onClick={toggleTheme}
-                className="p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-all shadow-xs"
+                className="p-2 text-zinc-600 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-white/40 dark:border-zinc-800/60 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md transition-all shadow-2xs"
                 title="Toggle Theme"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -275,7 +275,7 @@ export const ChatConsole: React.FC = () => {
               
               <button 
                 onClick={logout}
-                className="p-2 text-zinc-500 hover:text-red-500 dark:text-zinc-400 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-colors"
+                className="p-2 text-zinc-600 hover:text-red-500 dark:text-zinc-400 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 border border-white/40 dark:border-zinc-800/60 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md transition-colors"
                 title="Sign out"
               >
                 <LogOut className="w-4 h-4" />
@@ -283,8 +283,8 @@ export const ChatConsole: React.FC = () => {
               
               <button 
                 onClick={() => setIsMindViewOpen(true)}
-                className="md:hidden p-2 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 transition-colors"
-                title="Mind Status"
+                className="md:hidden p-2 text-zinc-600 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-white/40 dark:border-zinc-800/60 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md transition-colors"
+                title="Mind Telemetry"
               >
                 <Cpu className="w-4 h-4" />
               </button>
@@ -292,46 +292,52 @@ export const ChatConsole: React.FC = () => {
           </div>
         </header>
 
-        <main className="w-full max-w-5xl mx-auto flex flex-col gap-3.5 grow min-h-0 relative">
+        <main className="w-full max-w-5xl mx-auto flex flex-col gap-2.5 grow min-h-0 relative">
           
-          {/* Multi-Agent 6-Step Visual Stepper Bar + Active Mode Telemetry Badge */}
-          <div className="w-full bg-white/80 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800/80 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xs">
-            <div className="flex items-center justify-between mb-2">
+          {/* Glassmorphic Stepper Bar + Explicit Auto Mode Classification Display */}
+          <div className="w-full bg-white/75 dark:bg-zinc-900/75 border border-white/50 dark:border-zinc-800/60 backdrop-blur-xl px-3.5 py-2 rounded-2xl shadow-md shadow-indigo-500/5">
+            <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">Cognitive Pipeline</span>
-                {selectedMode === 'auto' ? (
-                  resolvedMode ? (
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
-                      <Zap className="w-3 h-3 text-indigo-500 animate-pulse" /> Auto Classified: {
-                        resolvedMode === 'technical' ? '🛠️ Technical Blueprint' :
-                        resolvedMode === 'creative' ? '🎨 Creative Narrative' :
-                        resolvedMode === 'simple' ? '⚡ Simple Direct' : '🚀 Trivial Direct'
-                      }
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
-                      <Zap className="w-3 h-3 text-indigo-500 animate-pulse" /> Auto Classifier Active (Intent Router Ready)
-                    </span>
-                  )
-                ) : (
-                  <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                    selectedMode === 'technical' 
-                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900/50' 
-                      : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-900/50'
-                  }`}>
-                    {selectedMode === 'technical' ? <Wrench className="w-3 h-3" /> : <Palette className="w-3 h-3" />} Manual Override: <strong className="uppercase">{selectedMode}</strong>
+                <span className="text-[9px] font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">Pipeline</span>
+                
+                {/* Auto Mode: Explicitly display classified mode when resolved */}
+                {selectedMode === 'auto' && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
+                    <Zap className="w-3 h-3 text-indigo-500 animate-pulse" />
+                    <span>Auto</span>
+                    {resolvedMode ? (
+                      <span className="font-mono text-zinc-800 dark:text-zinc-200 font-extrabold ml-1">
+                        (Resolved: {resolvedMode === 'technical' ? '🛠️ Technical' : '🎨 Creative'})
+                      </span>
+                    ) : (
+                      <span className="text-zinc-400 italic ml-1 text-[9px]">(Classifier Ready)</span>
+                    )}
+                  </span>
+                )}
+
+                {/* Manual Technical Override */}
+                {selectedMode === 'technical' && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50 text-[10px] font-bold">
+                    <Wrench className="w-3 h-3" /> Technical Mode (Override)
+                  </span>
+                )}
+
+                {/* Manual Creative Override */}
+                {selectedMode === 'creative' && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50 text-[10px] font-bold">
+                    <Palette className="w-3 h-3" /> Creative Mode (Override)
                   </span>
                 )}
               </div>
 
-              {/* Mode Selector Pill Buttons */}
-              <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-850 p-1 rounded-xl border border-zinc-200/50 dark:border-zinc-800/50">
+              {/* Theme-Adaptive Mode Selector Pill Buttons */}
+              <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/90 p-1 rounded-xl border border-zinc-200/60 dark:border-zinc-800/80 backdrop-blur-md">
                 <button
                   onClick={() => setSelectedMode('auto')}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                     selectedMode === 'auto'
-                      ? 'bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-2xs border border-zinc-200/50 dark:border-zinc-700/50'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                      ? 'bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-xs border border-zinc-200/80 dark:border-zinc-700/80'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'
                   }`}
                   title="Auto Mode: AI classifies technical vs creative automatically"
                 >
@@ -339,10 +345,10 @@ export const ChatConsole: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setSelectedMode('technical')}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                     selectedMode === 'technical'
-                      ? 'bg-blue-600 text-white shadow-2xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                      ? 'bg-blue-600 dark:bg-blue-500 text-white shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'
                   }`}
                   title="Force Technical Mode: Architect blueprints, algorithms & code"
                 >
@@ -350,10 +356,10 @@ export const ChatConsole: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setSelectedMode('creative')}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                     selectedMode === 'creative'
-                      ? 'bg-purple-600 text-white shadow-2xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                      ? 'bg-purple-600 dark:bg-purple-500 text-white shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'
                   }`}
                   title="Force Creative Mode: Stories, mnemonics, narratives & brainstorming"
                 >
@@ -362,22 +368,22 @@ export const ChatConsole: React.FC = () => {
               </div>
             </div>
 
-            {/* Stepper Nodes */}
-            <div className="flex items-center justify-between gap-1 overflow-x-auto custom-scrollbar py-1">
+            {/* Decluttered Stepper Nodes (Compact for 14-inch screens) */}
+            <div className="flex items-center justify-between gap-1 overflow-x-auto custom-scrollbar py-0.5">
               {PIPELINE_STEPS.map((step, idx) => {
                 const isActive = activeStepIdx === idx;
                 const isPassed = activeStepIdx > idx;
 
                 return (
-                  <div key={step.id} className="flex items-center gap-1 flex-1 min-w-[95px]">
+                  <div key={step.id} className="flex items-center gap-1 flex-1 min-w-[85px]">
                     <button
                       onClick={() => setSelectedStepModal(step)}
-                      className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all duration-300 w-full text-left cursor-pointer hover:scale-[1.02] ${
+                      className={`group flex items-center gap-1.5 px-2 py-1 rounded-xl border text-[11px] font-semibold transition-all duration-200 w-full text-left cursor-pointer hover:scale-[1.02] ${
                         isActive 
                           ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20' 
                           : isPassed 
-                            ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/40' 
-                            : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-600 border-zinc-200/60 dark:border-zinc-800/60'
+                            ? 'bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200/70 dark:border-indigo-900/40' 
+                            : 'bg-zinc-50/60 dark:bg-zinc-900/60 text-zinc-400 dark:text-zinc-600 border-zinc-200/50 dark:border-zinc-800/50'
                       }`}
                     >
                       {isActive ? (
@@ -388,12 +394,12 @@ export const ChatConsole: React.FC = () => {
                         <span className="w-1.5 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700 flex-shrink-0" />
                       )}
                       <div className="flex flex-col truncate">
-                        <span className="truncate leading-none">{step.label}</span>
-                        <span className={`text-[9px] truncate mt-0.5 font-normal ${isActive ? 'text-indigo-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{step.desc}</span>
+                        <span className="truncate leading-none text-[10px] md:text-xs font-bold">{step.label}</span>
+                        <span className={`text-[8px] truncate mt-0.5 font-normal hidden xl:inline ${isActive ? 'text-indigo-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{step.desc}</span>
                       </div>
                     </button>
                     {idx < PIPELINE_STEPS.length - 1 && (
-                      <span className="text-zinc-300 dark:text-zinc-700 text-xs flex-shrink-0">›</span>
+                      <span className="text-zinc-300 dark:text-zinc-700 text-[10px] flex-shrink-0">›</span>
                     )}
                   </div>
                 );
@@ -414,7 +420,7 @@ export const ChatConsole: React.FC = () => {
                     {msg.content}
                   </div>
                 ) : (
-                  <div className="w-full bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl p-5 md:p-6 shadow-xs relative group transition-all duration-300">
+                  <div className="w-full bg-white/80 dark:bg-zinc-900/80 border border-white/50 dark:border-zinc-800/60 backdrop-blur-xl rounded-3xl p-5 md:p-6 shadow-lg shadow-indigo-500/5 relative group transition-all duration-300">
                     <div className="flex justify-between items-center mb-4 pb-3 border-b border-zinc-100 dark:border-zinc-800/60">
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-center">
@@ -601,8 +607,8 @@ export const ChatConsole: React.FC = () => {
           )}
 
           {/* Prompt Form Entry */}
-          <form onSubmit={handleSubmit} className="relative pb-4 pt-1">
-            <div className="bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-lg hover:shadow-xl dark:shadow-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-2.5 backdrop-blur-md transition-all duration-300">
+          <form onSubmit={handleSubmit} className="relative pb-2 pt-1">
+            <div className="bg-white/80 dark:bg-zinc-900/80 border border-white/60 dark:border-zinc-800/70 rounded-2xl shadow-xl backdrop-blur-2xl focus-within:border-indigo-500 dark:focus-within:border-indigo-500 p-2.5 transition-all duration-300">
               <div className="flex items-end gap-2">
                 <textarea 
                   ref={textareaRef}
@@ -640,7 +646,7 @@ export const ChatConsole: React.FC = () => {
                 <span>Enter to submit • Shift + Enter for new line</span>
                 <span className="flex items-center gap-2">
                   <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
-                  <span>• Mode: <strong className="uppercase">{selectedMode === 'auto' ? (resolvedMode ? `AUTO (${resolvedMode})` : 'AUTO (Classifier Ready)') : `${selectedMode} (Manual Override)`}</strong></span>
+                  <span>• Mode: <strong className="uppercase">{selectedMode}</strong></span>
                 </span>
               </div>
             </div>
