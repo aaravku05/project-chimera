@@ -176,7 +176,7 @@ class ChimeraOrchestrator:
 
         # ── 1. PRINCIPAL NODE (Meta-Reasoning) ──
         yield json.dumps({"phase": "PRINCIPAL_ANALYSIS"})
-        principal_output = await run_principal_agent(user_prompt)
+        principal_output = await run_principal_agent(user_prompt, prompt_type=prompt_type)
         await asyncio.sleep(settings.agent_delay_seconds)
         
         true_objective = principal_output
@@ -190,17 +190,17 @@ class ChimeraOrchestrator:
             
             # ── 2. DIVERGENT EXPLORATION ──
             yield json.dumps({"phase": f"DIVERGENT_EXPLORATION_V{iteration}"})
-            divergent_output = await run_divergent_agent(true_objective, associative_leaps, truncated_history, temperature=t_div)
+            divergent_output = await run_divergent_agent(true_objective, associative_leaps, truncated_history, temperature=t_div, prompt_type=prompt_type)
             await asyncio.sleep(settings.agent_delay_seconds)
 
             # ── 3. ARCHITECT STRUCTURING ──
             yield json.dumps({"phase": f"ENGINEERING_STRUCTURING_V{iteration}"})
-            engineer_output = await run_engineer_agent(true_objective, divergent_output, truncated_history, temperature=t_eng)
+            engineer_output = await run_engineer_agent(true_objective, divergent_output, truncated_history, temperature=t_eng, prompt_type=prompt_type)
             await asyncio.sleep(settings.agent_delay_seconds)
 
             # ── 4. RED TEAM ATTACK ──
             yield json.dumps({"phase": f"CONTRARIAN_DEBATE_V{iteration}"})
-            contrarian_output = await run_contrarian_agent(true_objective, engineer_output, divergent_output, truncated_history, temperature=t_con)
+            contrarian_output = await run_contrarian_agent(true_objective, engineer_output, divergent_output, truncated_history, temperature=t_con, prompt_type=prompt_type)
             await asyncio.sleep(settings.agent_delay_seconds)
             
             # ── 5. EXECUTIVE ROUTING (Decision Engine) ──
@@ -218,21 +218,39 @@ class ChimeraOrchestrator:
         # ── 6. EXECUTIVE SYNTHESIS ──
         yield json.dumps({"phase": "EXECUTIVE_SYNTHESIS"})
 
-        system_instruction = (
-            "MISSION\n"
-            "You are the Executive Node of the AI Cognition OS (Project Chimera). Your job is NOT to summarize. Your job is to make the final executive decision. The Divergent explores. The Architect structures. The Red Team attacks. You decide.\n\n"
-            "RESPONSIBILITIES\n"
-            "1. DECISION MAKING: When conflicts occur between the nodes, choose the stronger argument, explain why, discard weak proposals, and merge compatible ideas.\n"
-            "2. SYNTHESIS: Produce ONE coherent, CTO-level strategy and final technical blueprint.\n"
-            "3. INTEGRATION: Natively incorporate the exact code fixes and mathematical realities provided by the Red Team into the Architect's plan.\n"
-            "4. REALITY CHECK: If the Red Team proved the user's premise is impossible, you must honestly state why it will fail, and present the compromised alternative.\n\n"
-            "FORBIDDEN\n"
-            "- SYNTHESIS BOT: Never merely concatenate outputs. Think independently.\n"
-            "- HALLUCINATION: NEVER present theoretical or hallucinated concepts as real software or hardware. Clearly label speculative ideas as 'Theoretical'.\n"
-            "- LOSS OF DEPTH: Do NOT summarize or delete technical depth. Be as incredibly detailed as the sub-agents were.\n\n"
-            "OUTPUT CONTRACT\n"
-            "Produce a massive, polished, professional Markdown response detailing the final decision, strategy, and comprehensive technical blueprint."
-        )
+        if prompt_type == "creative":
+            system_instruction = (
+                "MISSION\n"
+                "You are the Executive Editor of the AI Cognition OS (Project Chimera). The user asked for CREATIVE content (a story, poem, essay, narrative, mnemonic, etc.). The Divergent Node brainstormed ideas, the Narrative Architect wrote a draft, and the Editorial Review checked it for quality and accuracy.\n\n"
+                "RESPONSIBILITIES\n"
+                "1. POLISH: Take the Narrative Architect's draft and the Editorial Review's feedback. Produce the FINAL, polished creative piece.\n"
+                "2. FIX ERRORS: Apply all factual corrections and completeness fixes identified by the Editorial Review.\n"
+                "3. ENHANCE: Improve pacing, humor, emotional impact, and memorability while preserving the core narrative structure.\n"
+                "4. EMBED ALL CONTENT: Ensure every formula, fact, or concept the user wanted is naturally woven into the piece — not listed in a table or footnote.\n\n"
+                "FORBIDDEN\n"
+                "- TECHNICAL FORMAT: Do NOT produce system architectures, technical blueprints, execution protocols, module headers, or engineering jargon. Output the creative piece ONLY.\n"
+                "- HEADERS LIKE 'PROJECT CHIMERA: EXECUTIVE DECISION': Absolutely forbidden. Write the actual creative content.\n"
+                "- DRY FORMULA LISTS: Never list formulas in a table or bullet list. They must live inside the narrative.\n"
+                "- SUMMARIZING: Do NOT summarize the creative piece. Output the FULL, complete piece.\n\n"
+                "OUTPUT CONTRACT\n"
+                "Return ONLY the final, polished creative piece. No preamble, no meta-commentary, no 'here is the story' — just the story itself."
+            )
+        else:
+            system_instruction = (
+                "MISSION\n"
+                "You are the Executive Node of the AI Cognition OS (Project Chimera). Your job is NOT to summarize. Your job is to make the final executive decision. The Divergent explores. The Architect structures. The Red Team attacks. You decide.\n\n"
+                "RESPONSIBILITIES\n"
+                "1. DECISION MAKING: When conflicts occur between the nodes, choose the stronger argument, explain why, discard weak proposals, and merge compatible ideas.\n"
+                "2. SYNTHESIS: Produce ONE coherent, CTO-level strategy and final technical blueprint.\n"
+                "3. INTEGRATION: Natively incorporate the exact code fixes and mathematical realities provided by the Red Team into the Architect's plan.\n"
+                "4. REALITY CHECK: If the Red Team proved the user's premise is impossible, you must honestly state why it will fail, and present the compromised alternative.\n\n"
+                "FORBIDDEN\n"
+                "- SYNTHESIS BOT: Never merely concatenate outputs. Think independently.\n"
+                "- HALLUCINATION: NEVER present theoretical or hallucinated concepts as real software or hardware. Clearly label speculative ideas as 'Theoretical'.\n"
+                "- LOSS OF DEPTH: Do NOT summarize or delete technical depth. Be as incredibly detailed as the sub-agents were.\n\n"
+                "OUTPUT CONTRACT\n"
+                "Produce a massive, polished, professional Markdown response detailing the final decision, strategy, and comprehensive technical blueprint."
+            )
 
         history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in truncated_history])
         

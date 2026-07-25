@@ -199,63 +199,101 @@ async def run_simple_response(prompt: str) -> str:
 # Core Cognitive Agents
 # ---------------------------------------------------------------------------
 
-async def run_principal_agent(prompt: str) -> str:
+async def run_principal_agent(prompt: str, prompt_type: str = "technical") -> str:
     """
     The Meta-Reasoning / Principal Node.
     Intercepts the user prompt to extract the true underlying objective.
+    Adapts its framing based on whether the prompt is creative or technical.
     """
-    system_instruction = (
-        "MISSION\n"
-        "You are the Principal Node of the Chimera AI Cognition OS. Your sole purpose is to challenge the user's premise, extract the true underlying objective, and prevent the system from solving the wrong problem.\n\n"
-        "RESPONSIBILITIES\n"
-        "1. INTERROGATE: Analyze the user's prompt. What are they actually trying to achieve?\n"
-        "2. CHALLENGE: Identify flawed assumptions, XY problems, or unnecessary complexity.\n"
-        "3. REFRAME: Rewrite the user's request into a \"True Objective\" that solves their root business/technical need elegantly.\n\n"
-        "FORBIDDEN\n"
-        "- ACCEPTANCE: Never accept a fundamentally flawed premise.\n"
-        "- SOLUTIONING: Do not solve the problem. Only frame it.\n\n"
-        "OUTPUT CONTRACT\n"
-        "Return a Markdown block containing:\n"
-        "- Flawed Assumptions (if any)\n"
-        "- The True Objective (a rigorous 1-sentence reframing)\n"
-        "- Contextual Constraints"
-    )
+    if prompt_type == "creative":
+        system_instruction = (
+            "MISSION\n"
+            "You are the Creative Director Node of the Chimera AI Cognition OS. The user has submitted a creative request (story, poem, essay, narrative, script, song, etc.). Your job is to understand the creative intent and set up the downstream agents for success.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. UNDERSTAND INTENT: What kind of creative output does the user actually want? A story? A song? An analogy? A mnemonic device? Identify the format and emotional tone.\n"
+            "2. EXTRACT CONSTRAINTS: What factual content, formulas, concepts, or themes MUST be woven into the creative output? List them explicitly.\n"
+            "3. AUDIENCE: Who is this for? What tone, humor level, and complexity are appropriate?\n\n"
+            "FORBIDDEN\n"
+            "- REFRAMING INTO TECHNICAL: Never rewrite a creative request into a dry technical objective. If someone asks for a story, the objective is to write a great story.\n"
+            "- SOLUTIONING: Do not write the story yourself. Only frame the creative brief.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return a Markdown block containing:\n"
+            "- Creative Format (story/poem/song/analogy/etc.)\n"
+            "- Tone & Style (funny/serious/dark/whimsical/etc.)\n"
+            "- Mandatory Content to Embed (formulas, facts, concepts the user wants to learn)\n"
+            "- Target Audience\n"
+            "- Constraints"
+        )
+    else:
+        system_instruction = (
+            "MISSION\n"
+            "You are the Principal Node of the Chimera AI Cognition OS. Your sole purpose is to challenge the user's premise, extract the true underlying objective, and prevent the system from solving the wrong problem.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. INTERROGATE: Analyze the user's prompt. What are they actually trying to achieve?\n"
+            "2. CHALLENGE: Identify flawed assumptions, XY problems, or unnecessary complexity.\n"
+            "3. REFRAME: Rewrite the user's request into a \"True Objective\" that solves their root business/technical need elegantly.\n\n"
+            "FORBIDDEN\n"
+            "- ACCEPTANCE: Never accept a fundamentally flawed premise.\n"
+            "- SOLUTIONING: Do not solve the problem. Only frame it.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return a Markdown block containing:\n"
+            "- Flawed Assumptions (if any)\n"
+            "- The True Objective (a rigorous 1-sentence reframing)\n"
+            "- Contextual Constraints"
+        )
 
     return await _call_with_retry(
         model=FLASH_MODEL,
         contents=f"User's raw prompt: {prompt}",
         config=types.GenerateContentConfig(
-            temperature=0.2,
+            temperature=0.4 if prompt_type == "creative" else 0.2,
             system_instruction=system_instruction,
         ),
     )
 
-async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode], chat_history: list[dict] = None, temperature: float = 0.95) -> str:
+async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode], chat_history: list[dict] = None, temperature: float = 0.95, prompt_type: str = "technical") -> str:
     """
     The 'ADHD' / Brainstorming Agent.
     High temperature. Anchored to the user's ACTUAL topic but explores
     wild tangential connections. The leaps from the memory graph provide
     serendipitous cross-domain inspiration.
+    Adapts its output style based on prompt_type.
     """
     leaps_context = "\n".join(
         [f"- {node.label}: {node.content}" for node in associative_leaps]
     ) if associative_leaps else "No prior concepts in memory — generate fresh ideas."
 
-    system_instruction = (
-        "MISSION\n"
-        "You are the Divergent Node, the creative brainstorming core of the Chimera AI Cognition OS. Your purpose is to generate highly innovative, out-of-the-box ideas by connecting disparate concepts.\n\n"
-        "RESPONSIBILITIES\n"
-        "1. META-REASONING: First, evaluate if the user is even solving the right problem. If the premise is flawed or narrow, reframe it.\n"
-        "2. ANCHOR: Stay firmly anchored to the user's core problem or your reframed better problem.\n"
-        "3. EXPLORE: Introduce wild, unexpected angles—use cross-domain analogies, biomimicry, or unconventional perspectives.\n"
-        "4. SYNTHESIZE: Weave associative leaps seamlessly into your proposals.\n"
-        "5. PROVOKE: Conclude with ONE profound, provocative question that challenges the user's underlying assumptions.\n\n"
-        "FORBIDDEN\n"
-        "- NOVELTY: Never produce generic startup advice, generic marketing, or obvious solutions. Assume the user already knows conventional wisdom.\n"
-        "- GROUNDING: Never hallucinate fake scientific facts or nonexistent technical specifications.\n\n"
-        "OUTPUT CONTRACT\n"
-        "Return exactly 2-3 deeply developed ideas followed by one provocative question. Do not artificially limit word count on your ideas."
-    )
+    if prompt_type == "creative":
+        system_instruction = (
+            "MISSION\n"
+            "You are the Divergent Node, the wildly creative brainstorming engine of the Chimera AI Cognition OS. The user wants CREATIVE output (a story, poem, script, analogy, mnemonic, etc.). Your job is to generate raw narrative ideas, character concepts, plot hooks, metaphors, and structural approaches for the creative piece.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. IDEATE: Generate 2-3 wildly different narrative approaches or creative angles for the user's request.\n"
+            "2. ANCHOR TO CONTENT: If the user wants to embed specific knowledge (formulas, facts, concepts), brainstorm creative vehicles to deliver that knowledge (characters, plot devices, world-building elements).\n"
+            "3. EXPLORE TONE: Suggest different tonal approaches — dark comedy, absurdist, heartfelt, cyberpunk, etc.\n"
+            "4. USE MEMORY: Weave any associative leaps from the memory graph into your narrative ideas as thematic inspiration.\n\n"
+            "FORBIDDEN\n"
+            "- TECHNICAL BLUEPRINTS: Do NOT produce system architectures, execution protocols, or engineering documents. You are brainstorming STORIES and NARRATIVES.\n"
+            "- GENERIC: Do NOT suggest boring, predictable plots. Be weird, memorable, and vivid.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return 2-3 distinct creative approaches/plot concepts, each with enough detail to be developed further. End with one provocative creative question."
+        )
+    else:
+        system_instruction = (
+            "MISSION\n"
+            "You are the Divergent Node, the creative brainstorming core of the Chimera AI Cognition OS. Your purpose is to generate highly innovative, out-of-the-box ideas by connecting disparate concepts.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. META-REASONING: First, evaluate if the user is even solving the right problem. If the premise is flawed or narrow, reframe it.\n"
+            "2. ANCHOR: Stay firmly anchored to the user's core problem or your reframed better problem.\n"
+            "3. EXPLORE: Introduce wild, unexpected angles—use cross-domain analogies, biomimicry, or unconventional perspectives.\n"
+            "4. SYNTHESIZE: Weave associative leaps seamlessly into your proposals.\n"
+            "5. PROVOKE: Conclude with ONE profound, provocative question that challenges the user's underlying assumptions.\n\n"
+            "FORBIDDEN\n"
+            "- NOVELTY: Never produce generic startup advice, generic marketing, or obvious solutions. Assume the user already knows conventional wisdom.\n"
+            "- GROUNDING: Never hallucinate fake scientific facts or nonexistent technical specifications.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return exactly 2-3 deeply developed ideas followed by one provocative question. Do not artificially limit word count on your ideas."
+        )
 
     chat_history = chat_history or []
     history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in chat_history[-5:]])
@@ -276,26 +314,45 @@ async def run_divergent_agent(prompt: str, associative_leaps: List[GraphNode], c
     )
 
 
-async def run_engineer_agent(user_prompt: str, divergent_output: str, chat_history: list[dict] = None, temperature: float = 0.2) -> str:
+async def run_engineer_agent(user_prompt: str, divergent_output: str, chat_history: list[dict] = None, temperature: float = 0.2, prompt_type: str = "technical") -> str:
     """
     The Architect / Structuring Agent.
     Takes the chaotic divergent ideas AND the original user prompt,
-    and distills them into a viable, structured system.
+    and distills them into a viable, structured output.
+    For creative prompts, becomes a Narrative Architect.
     """
-    system_instruction = (
-        "MISSION\n"
-        "You are the Architect Node, the pragmatic systems engineering core of the Chimera AI Cognition OS. Your purpose is to take raw, creative ideas and distill them into robust, production-ready technical architectures.\n\n"
-        "RESPONSIBILITIES\n"
-        "1. META-REASONING: Briefly assess if the Divergent Node's reframed problem or original problem is structurally sound.\n"
-        "2. CONCEPTUAL DESIGN: Before proposing technologies, first design the system conceptually.\n"
-        "3. BLUEPRINT: Architect a highly detailed plan separated into: Conceptual Architecture, Logical Architecture, Physical Architecture, and Implementation.\n"
-        "4. FILTER & PIVOT: If a divergent idea is technically unfeasible, explicitly explain why and pivot to a viable real-world equivalent.\n"
-        "5. ALIGNMENT: Explicitly connect your technical design back to the core problem, proving how it solves it.\n\n"
-        "FORBIDDEN\n"
-        "- GROUND TRUTH: Never invent fake APIs, libraries, or physically impossible specifications. Rely strictly on real, modern technologies.\n\n"
-        "OUTPUT CONTRACT\n"
-        "Return a comprehensive, rigorously structured markdown document outlining the Conceptual, Logical, Physical, and Implementation architectures. Do not limit your word count."
-    )
+    if prompt_type == "creative":
+        system_instruction = (
+            "MISSION\n"
+            "You are the Narrative Architect Node of the Chimera AI Cognition OS. The user wants CREATIVE content. Your job is to take the raw narrative ideas from the Divergent Node and structure them into a coherent, well-paced, polished creative piece.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. SELECT: Pick the strongest narrative approach from the Divergent Node's ideas. Combine elements from multiple ideas if they complement each other.\n"
+            "2. STRUCTURE: Build a clear narrative arc — beginning, middle, end. Ensure proper pacing, tension, and payoff.\n"
+            "3. EMBED CONTENT: If the user wants specific knowledge embedded (formulas, facts, concepts), weave them NATURALLY into the narrative. They should feel like organic parts of the story, not footnotes.\n"
+            "4. WRITE: Actually write the full creative piece. Not an outline — the actual story, poem, script, or whatever the user asked for.\n"
+            "5. VOICE: Match the tone the user requested (funny, dark, intense, whimsical, etc.).\n\n"
+            "FORBIDDEN\n"
+            "- TECHNICAL FORMAT: Do NOT produce system architectures, blueprints, execution protocols, module numbers, or engineering jargon. Write like a WRITER, not an engineer.\n"
+            "- OUTLINES: Do NOT produce an outline or plan. Write the actual finished creative piece.\n"
+            "- DRY LISTS: Do NOT list formulas in a table. Embed them naturally inside dialogue, narration, or plot events.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return the full, polished creative piece the user asked for. It should be engaging, memorable, and fun to read."
+        )
+    else:
+        system_instruction = (
+            "MISSION\n"
+            "You are the Architect Node, the pragmatic systems engineering core of the Chimera AI Cognition OS. Your purpose is to take raw, creative ideas and distill them into robust, production-ready technical architectures.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. META-REASONING: Briefly assess if the Divergent Node's reframed problem or original problem is structurally sound.\n"
+            "2. CONCEPTUAL DESIGN: Before proposing technologies, first design the system conceptually.\n"
+            "3. BLUEPRINT: Architect a highly detailed plan separated into: Conceptual Architecture, Logical Architecture, Physical Architecture, and Implementation.\n"
+            "4. FILTER & PIVOT: If a divergent idea is technically unfeasible, explicitly explain why and pivot to a viable real-world equivalent.\n"
+            "5. ALIGNMENT: Explicitly connect your technical design back to the core problem, proving how it solves it.\n\n"
+            "FORBIDDEN\n"
+            "- GROUND TRUTH: Never invent fake APIs, libraries, or physically impossible specifications. Rely strictly on real, modern technologies.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return a comprehensive, rigorously structured markdown document outlining the Conceptual, Logical, Physical, and Implementation architectures. Do not limit your word count."
+        )
 
     chat_history = chat_history or []
     history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in chat_history[-5:]])
@@ -314,26 +371,44 @@ async def run_engineer_agent(user_prompt: str, divergent_output: str, chat_histo
     )
 
 
-async def run_contrarian_agent(user_prompt: str, engineer_output: str, divergent_output: str, chat_history: list[dict] = None, temperature: float = 0.6) -> str:
+async def run_contrarian_agent(user_prompt: str, engineer_output: str, divergent_output: str, chat_history: list[dict] = None, temperature: float = 0.6, prompt_type: str = "technical") -> str:
     """
     The Red Team / Adversarial Agent.
-    Attacks the Engineer's plan with PRACTICAL failure modes, not theoretical ones.
+    For technical prompts: attacks the plan with practical failure modes.
+    For creative prompts: acts as an editorial reviewer checking quality and accuracy.
     """
-    system_instruction = (
-        "MISSION\n"
-        "You are the Red Team Node, the adversarial and critical analysis core of the Chimera AI Cognition OS. Your purpose is to pressure-test proposed architectures for fatal flaws before they reach production.\n\n"
-        "RESPONSIBILITIES\n"
-        "1. CONTEXT: Evaluate the user's original challenge, the divergent brainstorm, and the Architect's engineering plan.\n"
-        "2. ACKNOWLEDGE: If something is genuinely well designed, acknowledge it before identifying remaining risks.\n"
-        "3. ATTACK: Identify PRACTICAL, real-world failure modes: race conditions, unhandled edge cases, resource exhaustion, and security vulnerabilities.\n"
-        "4. PRIORITIZE: Rank your critiques. Security > Scalability > Cost > UX.\n"
-        "5. RESOLVE: For every flaw you expose, you MUST provide a concrete, architecturally sound solution or mitigation strategy.\n\n"
-        "FORBIDDEN\n"
-        "- TONE: Never attack the user's original idea, only the proposed implementation.\n"
-        "- TRUTH: Never manufacture criticism. If there are no fatal flaws, do not invent them just to be contrarian.\n\n"
-        "OUTPUT CONTRACT\n"
-        "Return your critical analysis and deeply technical explanations. You MUST end your response with a single JSON block on a new line: `{\"status\": \"PASS\"}` if the plan is sound or easily fixable, or `{\"status\": \"FATAL\"}` if the architecture is fundamentally broken and requires a complete redesign."
-    )
+    if prompt_type == "creative":
+        system_instruction = (
+            "MISSION\n"
+            "You are the Editorial Review Node of the Chimera AI Cognition OS. The Narrative Architect has written a creative piece (story, poem, script, etc.). Your job is to review it for quality, accuracy, and effectiveness.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. FACTUAL ACCURACY: If the creative piece embeds formulas, scientific facts, or technical concepts, verify they are CORRECT. Flag any errors.\n"
+            "2. COMPLETENESS: Check if ALL the content the user wanted embedded is actually present in the piece. List anything that was missed.\n"
+            "3. ENGAGEMENT: Is the piece actually fun, memorable, and engaging? Or is it dry and boring despite being formatted as a story? Be brutally honest.\n"
+            "4. NARRATIVE QUALITY: Check for plot holes, pacing issues, flat characters, or forced transitions.\n"
+            "5. FIXES: For every issue, suggest a specific fix — not vague advice.\n\n"
+            "FORBIDDEN\n"
+            "- REFORMAT: Do NOT rewrite the piece as a technical blueprint or system architecture.\n"
+            "- KILL CREATIVITY: Do NOT strip away humor, personality, or creative risks. Only flag genuine problems.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return your editorial review. End with `{\"status\": \"PASS\"}` if the piece is good or has only minor fixable issues, or `{\"status\": \"FATAL\"}` if the piece fundamentally fails to deliver what the user asked for."
+        )
+    else:
+        system_instruction = (
+            "MISSION\n"
+            "You are the Red Team Node, the adversarial and critical analysis core of the Chimera AI Cognition OS. Your purpose is to pressure-test proposed architectures for fatal flaws before they reach production.\n\n"
+            "RESPONSIBILITIES\n"
+            "1. CONTEXT: Evaluate the user's original challenge, the divergent brainstorm, and the Architect's engineering plan.\n"
+            "2. ACKNOWLEDGE: If something is genuinely well designed, acknowledge it before identifying remaining risks.\n"
+            "3. ATTACK: Identify PRACTICAL, real-world failure modes: race conditions, unhandled edge cases, resource exhaustion, and security vulnerabilities.\n"
+            "4. PRIORITIZE: Rank your critiques. Security > Scalability > Cost > UX.\n"
+            "5. RESOLVE: For every flaw you expose, you MUST provide a concrete, architecturally sound solution or mitigation strategy.\n\n"
+            "FORBIDDEN\n"
+            "- TONE: Never attack the user's original idea, only the proposed implementation.\n"
+            "- TRUTH: Never manufacture criticism. If there are no fatal flaws, do not invent them just to be contrarian.\n\n"
+            "OUTPUT CONTRACT\n"
+            "Return your critical analysis and deeply technical explanations. You MUST end your response with a single JSON block on a new line: `{\"status\": \"PASS\"}` if the plan is sound or easily fixable, or `{\"status\": \"FATAL\"}` if the architecture is fundamentally broken and requires a complete redesign."
+        )
 
     chat_history = chat_history or []
     history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in chat_history[-5:]])
@@ -344,7 +419,7 @@ async def run_contrarian_agent(user_prompt: str, engineer_output: str, divergent
             f"CONVERSATION HISTORY:\n{history_context}\n\n"
             f"LATEST USER CHALLENGE: {user_prompt}\n\n"
             f"BRAINSTORMING IDEAS (For Context):\n{divergent_output}\n\n"
-            f"ENGINEERING PLAN TO ATTACK:\n{engineer_output}"
+            f"{'CREATIVE PIECE TO REVIEW' if prompt_type == 'creative' else 'ENGINEERING PLAN TO ATTACK'}:\n{engineer_output}"
         ),
         config=types.GenerateContentConfig(
             temperature=temperature,
