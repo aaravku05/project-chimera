@@ -230,9 +230,9 @@ export const ChatConsole: React.FC = () => {
     <div className="h-screen w-screen flex bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased overflow-hidden relative transition-colors duration-300">
       <Toaster position="top-right" />
       
-      {/* Background Gradients */}
-      <div className="absolute top-[-15%] left-[-10%] w-[60%] h-[60%] rounded-full bg-gradient-to-br from-pink-300 via-purple-300 to-indigo-400 dark:from-indigo-900/20 dark:to-purple-900/20 blur-[120px] pointer-events-none mix-blend-multiply dark:mix-blend-normal opacity-70 dark:opacity-100"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-gradient-to-tl from-yellow-200 via-emerald-300 to-teal-400 dark:from-emerald-900/10 dark:to-teal-900/10 blur-[120px] pointer-events-none mix-blend-multiply dark:mix-blend-normal opacity-60 dark:opacity-100 animate-pulse" style={{ animationDuration: '8s' }}></div>
+      {/* Ambient Glassmorphic Background Orbs */}
+      <div className="absolute top-[-20%] left-[-15%] w-[65%] h-[65%] rounded-full bg-gradient-to-br from-indigo-500/30 via-purple-500/20 to-pink-500/30 dark:from-indigo-600/20 dark:to-purple-900/30 blur-[140px] pointer-events-none opacity-80 animate-float" />
+      <div className="absolute bottom-[-15%] right-[-15%] w-[60%] h-[60%] rounded-full bg-gradient-to-tl from-teal-400/20 via-emerald-500/20 to-cyan-500/20 dark:from-emerald-900/20 dark:to-teal-900/20 blur-[140px] pointer-events-none opacity-70 animate-float" style={{ animationDelay: '4s' }} />
 
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
       
@@ -395,7 +395,7 @@ export const ChatConsole: React.FC = () => {
                       onClick={() => setSelectedStepModal(step)}
                       className={`group flex items-center gap-1.5 px-2 py-1 rounded-xl border text-[11px] font-semibold transition-all duration-200 w-full text-left cursor-pointer hover:scale-[1.02] ${
                         isActive 
-                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20' 
+                          ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-400/80 shadow-lg shadow-indigo-500/30 animate-pulse-glow' 
                           : isPassed 
                             ? 'bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 border-indigo-200/70 dark:border-indigo-900/40' 
                             : 'bg-zinc-50/60 dark:bg-zinc-900/60 text-zinc-400 dark:text-zinc-600 border-zinc-200/50 dark:border-zinc-800/50'
