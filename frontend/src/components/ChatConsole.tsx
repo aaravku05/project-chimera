@@ -211,8 +211,6 @@ export const ChatConsole: React.FC = () => {
 
   const activeStepIdx = getActiveStepIndex();
 
-  const currentActiveMode = resolvedMode || (selectedMode !== 'auto' ? selectedMode : null);
-
   return (
     <div className="h-screen w-screen flex bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased overflow-hidden relative transition-colors duration-300">
       <Toaster position="top-right" />
@@ -301,19 +299,27 @@ export const ChatConsole: React.FC = () => {
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">Cognitive Pipeline</span>
-                {currentActiveMode === 'technical' && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50 text-[10px] font-bold">
-                    <Wrench className="w-3 h-3" /> Technical Blueprint Mode
-                  </span>
-                )}
-                {currentActiveMode === 'creative' && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50 text-[10px] font-bold">
-                    <Palette className="w-3 h-3" /> Creative Story Mode
-                  </span>
-                )}
-                {!currentActiveMode && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
-                    <Zap className="w-3 h-3" /> Auto Classifier Active
+                {selectedMode === 'auto' ? (
+                  resolvedMode ? (
+                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
+                      <Zap className="w-3 h-3 text-indigo-500 animate-pulse" /> Auto Classified: {
+                        resolvedMode === 'technical' ? '🛠️ Technical Blueprint' :
+                        resolvedMode === 'creative' ? '🎨 Creative Narrative' :
+                        resolvedMode === 'simple' ? '⚡ Simple Direct' : '🚀 Trivial Direct'
+                      }
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-[10px] font-bold">
+                      <Zap className="w-3 h-3 text-indigo-500 animate-pulse" /> Auto Classifier Active (Intent Router Ready)
+                    </span>
+                  )
+                ) : (
+                  <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                    selectedMode === 'technical' 
+                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900/50' 
+                      : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-900/50'
+                  }`}>
+                    {selectedMode === 'technical' ? <Wrench className="w-3 h-3" /> : <Palette className="w-3 h-3" />} Manual Override: <strong className="uppercase">{selectedMode}</strong>
                   </span>
                 )}
               </div>
@@ -634,7 +640,7 @@ export const ChatConsole: React.FC = () => {
                 <span>Enter to submit • Shift + Enter for new line</span>
                 <span className="flex items-center gap-2">
                   <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
-                  <span>• Mode: <strong className="uppercase">{selectedMode}</strong></span>
+                  <span>• Mode: <strong className="uppercase">{selectedMode === 'auto' ? (resolvedMode ? `AUTO (${resolvedMode})` : 'AUTO (Classifier Ready)') : `${selectedMode} (Manual Override)`}</strong></span>
                 </span>
               </div>
             </div>
