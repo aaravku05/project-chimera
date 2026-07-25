@@ -119,6 +119,21 @@ export const ChatConsole: React.FC = () => {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  // Live real-time response latency timer
+  useEffect(() => {
+    let interval: any;
+    if (isProcessing) {
+      setElapsedSec(0);
+      const start = Date.now();
+      interval = setInterval(() => {
+        setElapsedSec(parseFloat(((Date.now() - start) / 1000).toFixed(1)));
+      }, 100);
+    }
+    return () => clearInterval(interval);
+  }, [isProcessing]);
+
   // Auto-scroll to bottom safely during streaming
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
     if (chatContainerRef.current) {
@@ -646,6 +661,11 @@ export const ChatConsole: React.FC = () => {
                 <span className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span>Gemini Flash Lite • 6 Agent Pipeline</span>
+                  {isProcessing && (
+                    <span className="text-indigo-600 dark:text-indigo-400 font-extrabold font-mono ml-1">
+                      ⏱️ {elapsedSec.toFixed(1)}s
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center gap-2">
                   <span>{useGlobalMemory ? '🧠 Memory Active' : '⚡ Sandbox Mode'}</span>
@@ -706,7 +726,7 @@ export const ChatConsole: React.FC = () => {
       )}
 
       {/* Mind View Sidebar */}
-      <MindView currentPhase={phase} isOpen={isMindViewOpen} onClose={() => setIsMindViewOpen(false)} />
+      <MindView currentPhase={phase} resolvedMode={resolvedMode} isOpen={isMindViewOpen} onClose={() => setIsMindViewOpen(false)} />
     </div>
   );
 };
