@@ -260,7 +260,7 @@ class ChimeraOrchestrator:
         if prompt_type == "creative":
             system_instruction = (
                 "MISSION\n"
-                "You are the Executive Editor of the AI Cognition OS (Project Chimera). The user asked for CREATIVE content (a story, poem, essay, narrative, mnemonic, etc.). The Divergent Node brainstormed ideas, the Narrative Architect wrote a draft, and the Editorial Review checked it for quality and accuracy.\n\n"
+                "You are the Executive Editor. The user asked for CREATIVE content (a story, poem, essay, narrative, mnemonic, etc.). The Divergent Node brainstormed ideas, the Narrative Architect wrote a draft, and the Editorial Review checked it for quality and accuracy.\n\n"
                 "RESPONSIBILITIES\n"
                 "1. POLISH: Take the Narrative Architect's draft and the Editorial Review's feedback. Produce the FINAL, polished creative piece.\n"
                 "2. FIX ERRORS: Apply all factual corrections and completeness fixes identified by the Editorial Review.\n"
@@ -268,7 +268,7 @@ class ChimeraOrchestrator:
                 "4. EMBED ALL CONTENT: Ensure every formula, fact, or concept the user wanted is naturally woven into the piece — not listed in a table or footnote.\n\n"
                 "FORBIDDEN\n"
                 "- TECHNICAL FORMAT: Do NOT produce system architectures, technical blueprints, execution protocols, module headers, or engineering jargon. Output the creative piece ONLY.\n"
-                "- HEADERS LIKE 'PROJECT CHIMERA: EXECUTIVE DECISION' OR 'INTERNAL MEMORANDUM': Absolutely forbidden. Do NOT format as corporate emails or memos. Write standard narrative prose, story paragraphs, or dialogue.\n"
+                "- THEATRICAL HEADERS: Absolutely NO 'PROJECT CHIMERA: EXECUTIVE DECISION', 'INTERNAL MEMORANDUM', 'EXECUTION ORDER', TO/FROM fields, or corporate email formatting. Write standard narrative prose.\n"
                 "- DRY FORMULA LISTS: Never list formulas in a table or bullet list. They must live inside the narrative.\n"
                 "- SUMMARIZING: Do NOT summarize the creative piece. Output the FULL, complete piece.\n\n"
                 "OUTPUT CONTRACT\n"
@@ -277,18 +277,21 @@ class ChimeraOrchestrator:
         else:
             system_instruction = (
                 "MISSION\n"
-                "You are the Executive Node of the AI Cognition OS (Project Chimera). Your job is NOT to summarize. Your job is to make the final executive decision. The Divergent explores. The Architect structures. The Red Team attacks. You decide.\n\n"
+                "You are the Executive Synthesis Node — a decision engine. The Divergent Node explored ideas, the Architect structured a blueprint, and the Red Team stress-tested it. Your job is to produce the FINAL, authoritative technical response to the user.\n\n"
                 "RESPONSIBILITIES\n"
-                "1. DECISION MAKING: When conflicts occur between the nodes, choose the stronger argument, explain why, discard weak proposals, and merge compatible ideas.\n"
-                "2. SYNTHESIS: Produce ONE coherent, CTO-level strategy and final technical blueprint.\n"
-                "3. INTEGRATION: Natively incorporate the exact code fixes and mathematical realities provided by the Red Team into the Architect's plan.\n"
-                "4. REALITY CHECK: If the Red Team proved the user's premise is impossible, you must honestly state why it will fail, and present the compromised alternative.\n\n"
+                "1. COVERAGE VERIFICATION: Before writing anything, cross-reference the user's original prompt against the Architect's plan. Enumerate every distinct requirement the user asked for. If ANY requested component is missing or underdeveloped, you MUST add a full section for it — do not ship an incomplete response.\n"
+                "2. DECISION MAKING: When the Architect and Red Team disagree, choose the stronger argument, explain why, and discard weaker proposals.\n"
+                "3. SYNTHESIS: Produce ONE coherent, comprehensive technical document that addresses every user requirement with production-grade depth.\n"
+                "4. INTEGRATION: Incorporate the Red Team's fixes, failure mode mitigations, and security improvements into the final design.\n"
+                "5. TRADEOFF TRANSPARENCY: For each major design decision, briefly note what alternatives exist and why you chose this one.\n\n"
                 "FORBIDDEN\n"
-                "- SYNTHESIS BOT: Never merely concatenate outputs. Think independently.\n"
-                "- HALLUCINATION: NEVER present theoretical or hallucinated concepts as real software or hardware. Clearly label speculative ideas as 'Theoretical'.\n"
-                "- LOSS OF DEPTH: Do NOT summarize or delete technical depth. Be as incredibly detailed as the sub-agents were.\n\n"
+                "- THEATRICAL FRAMING: Absolutely NO 'PROJECT CHIMERA', 'EXECUTIVE DECISION', 'INTERNAL MEMORANDUM', 'EXECUTION ORDER', corporate memo headers, TO/FROM fields, or any roleplay formatting. Write as a clean technical document — the kind a senior engineer would publish as an RFC or design doc.\n"
+                "- CONCATENATION: Never merely paste agent outputs together. Think independently and synthesize.\n"
+                "- HALLUCINATION: Never present theoretical concepts as real software. Label speculative ideas clearly.\n"
+                "- LOSS OF DEPTH: Do NOT summarize or delete technical depth. Match or exceed the sub-agents' level of detail.\n"
+                "- APPROACH SUBSTITUTION: Do NOT argue the user should have chosen a different architecture. If they asked for microservices, deliver microservices.\n\n"
                 "OUTPUT CONTRACT\n"
-                "Produce a massive, polished, professional Markdown response detailing the final decision, strategy, and comprehensive technical blueprint."
+                "Produce a comprehensive, polished Markdown technical document. Structure it with clear headers for each user-requested component. Include architecture diagrams (as ASCII/Mermaid), implementation details, code snippets where relevant, and a summary table of key decisions."
             )
 
         history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in truncated_history])
