@@ -295,21 +295,14 @@ class ChimeraOrchestrator:
             )
 
         history_context = "\n".join([f"{msg['role'].upper()}: {msg['content']}" for msg in truncated_history])
-        
-        # Cap intermediate agent outputs to prevent context window overflow
-        # Contrarian is kept fuller since it contains the critical PASS/FATAL verdict
-        def _cap(text: str, limit: int = 2000) -> str:
-            if len(text) <= limit:
-                return text
-            return text[:limit].rsplit('\n', 1)[0] + "\n... [output truncated for synthesis]"
 
         full_synthesis_prompt = (
             f"CONVERSATION HISTORY:\n{history_context}\n\n"
             f"USER'S LATEST CHALLENGE: {user_prompt}\n\n"
-            f"--- PRINCIPAL NODE REFRAMING ---\n{_cap(principal_output, 1000)}\n\n"
-            f"--- DIVERGENT IDEAS ---\n{_cap(divergent_output, 2000)}\n\n"
-            f"--- ENGINEER'S PLAN ---\n{_cap(engineer_output, 3000)}\n\n"
-            f"--- CONTRARIAN'S WARNINGS ---\n{_cap(contrarian_output, 2500)}\n"
+            f"--- PRINCIPAL NODE ANALYSIS ---\n{principal_output}\n\n"
+            f"--- DIVERGENT IDEAS ---\n{divergent_output}\n\n"
+            f"--- ARCHITECT'S PLAN ---\n{engineer_output}\n\n"
+            f"--- RED TEAM ANALYSIS ---\n{contrarian_output}\n"
         )
 
         # ── RAM PROTECTION ──
