@@ -18,7 +18,7 @@ from app.db.database import engine, get_db
 from app.memory import Base, NodeModel, EdgeModel, MemoryGraphService
 from app.orchestrator import ChimeraOrchestrator
 from app.models.domain import User
-from app.api.auth_utils import get_current_approved_user
+from app.api.auth_utils import get_current_approved_user, get_current_verified_user
 from app.api import auth, admin, workspaces, sessions
 import time
 from collections import defaultdict
@@ -165,7 +165,7 @@ async def cognition_stream(
     req: CognitionRequest,
     request: Request,
     session: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_approved_user)
+    user: User = Depends(get_current_verified_user)
 ):
     """
     Kicks off the multi-agent cognition pipeline.
@@ -247,7 +247,7 @@ async def cognition_stream(
 async def get_memory_graph(
     workspace_id: str,
     session: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_approved_user)
+    user: User = Depends(get_current_verified_user)
 ):
     """Returns recent nodes and edges for the MindView sidebar for a specific workspace."""
     from app.memory import WorkspaceMemberModel
@@ -274,7 +274,7 @@ async def get_memory_graph(
 async def delete_memory_node(
     node_id: str,
     session: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_approved_user)
+    user: User = Depends(get_current_verified_user)
 ):
     """Deletes a node and its connected edges from the memory graph."""
     from app.memory import WorkspaceMemberModel

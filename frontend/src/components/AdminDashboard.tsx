@@ -132,9 +132,10 @@ export const AdminDashboard: React.FC = () => {
             <table className="w-full text-left">
               <thead className="bg-white/80 dark:bg-zinc-900/80 border-b border-zinc-200/60 dark:border-zinc-800/60 text-zinc-400 uppercase text-[10px] font-extrabold tracking-widest">
                 <tr>
-                  <th className="p-4">Username</th>
+                  <th className="p-4">User</th>
                   <th className="p-4">Role</th>
-                  <th className="p-4">Status</th>
+                  <th className="p-4">Admin Clearance</th>
+                  <th className="p-4">Phone Verification</th>
                   <th className="p-4">Limits (RPM / RPD)</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
@@ -142,7 +143,10 @@ export const AdminDashboard: React.FC = () => {
               <tbody className="divide-y divide-zinc-200/50 dark:divide-zinc-800/50 text-xs font-medium">
                 {users.map((u) => (
                   <tr key={u.id} className="hover:bg-white/60 dark:hover:bg-zinc-800/40 transition-colors">
-                    <td className="p-4 font-mono font-bold text-zinc-900 dark:text-zinc-100">{u.username}</td>
+                    <td className="p-4">
+                      <div className="font-mono font-bold text-zinc-900 dark:text-zinc-100">{u.username}</div>
+                      {u.email && <div className="text-[11px] text-zinc-500 font-normal">{u.email}</div>}
+                    </td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 text-[10px] font-black rounded-full uppercase border ${
                         u.role === 'admin' 
@@ -160,6 +164,20 @@ export const AdminDashboard: React.FC = () => {
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold border border-amber-300/50 dark:border-amber-800/50">
                           <X className="w-3 h-3 text-amber-500"/> Pending
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      {u.is_phone_verified ? (
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold border border-emerald-300/50 dark:border-emerald-800/50">
+                            <Check className="w-3 h-3 text-emerald-500"/> Verified
+                          </span>
+                          {u.phone_number && <div className="text-[11px] font-mono text-zinc-400 mt-1">{u.phone_number}</div>}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 text-[10px] font-extrabold border border-zinc-300/50 dark:border-zinc-700/50">
+                          Unverified
                         </span>
                       )}
                     </td>

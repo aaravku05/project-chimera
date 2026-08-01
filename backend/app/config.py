@@ -87,6 +87,29 @@ class Settings(BaseSettings):
     jwt_algorithm: str = Field(default="HS256")
     jwt_access_token_expire_minutes: int = Field(default=60 * 24 * 7)  # 1 week
 
+    # ── Zoho Mail SMTP ─────────────────────────────────────────────────
+    zoho_smtp_host: str = Field(default="smtp.zoho.com", description="Zoho SMTP server hostname.")
+    zoho_smtp_port: int = Field(default=465, description="Zoho SMTP port (465 for SSL, 587 for TLS).")
+    zoho_smtp_user: Optional[str] = Field(default=None, description="Zoho SMTP username (email address).")
+    zoho_smtp_password: Optional[str] = Field(default=None, description="Zoho SMTP app password.")
+    zoho_from_email: Optional[str] = Field(default=None, description="From address for outgoing emails.")
+
+    # ── Firebase Admin SDK ─────────────────────────────────────────────
+    firebase_service_account_path: Optional[str] = Field(
+        default=None,
+        description="Path to Firebase service account JSON file.",
+    )
+
+    # ── WhatsApp Bot Sidecar ───────────────────────────────────────────
+    whatsapp_bot_number: Optional[str] = Field(
+        default=None,
+        description="WhatsApp bot phone number (with country code, e.g., 919876543210).",
+    )
+    whatsapp_sidecar_url: str = Field(
+        default="http://localhost:3001",
+        description="URL of the Node.js WhatsApp sidecar service.",
+    )
+
     # ── Paths ──────────────────────────────────────────────────────────
     project_root: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent)
 

@@ -10,6 +10,9 @@ from .domain import (
     GraphNode,
     NodeType,
     ToolCall,
+    UserStatus,
+    VerificationSession,
+    UserCreateEmail,
 )
 
 __all__ = [
@@ -22,4 +25,7 @@ __all__ = [
     "GraphNode",
     "NodeType",
     "ToolCall",
+    "UserStatus",
+    "VerificationSession",
+    "UserCreateEmail",
 ]

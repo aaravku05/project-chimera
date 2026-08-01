@@ -73,6 +73,13 @@ class UserRole(str, Enum):
     USER = "user"
 
 
+class UserStatus(str, Enum):
+    """Account verification lifecycle states."""
+    PENDING_PHONE_VERIFICATION = "PENDING_PHONE_VERIFICATION"
+    ACTIVE = "ACTIVE"
+    SUSPENDED = "SUSPENDED"
+
+
 class WorkspaceRole(str, Enum):
     """Roles within a collaborative workspace."""
     ADMIN = "admin"
@@ -237,11 +244,20 @@ class User(BaseModel):
     """
     id: str = Field(default_factory=_new_id)
     username: str = Field(..., min_length=3, max_length=50)
+    email: Optional[str] = Field(default=None, description="User email address (unique).")
     role: UserRole = Field(default=UserRole.USER)
-    is_approved: bool = Field(default=False)
+    is_approved: bool = Field(default=True)
+    is_email_verified: bool = Field(default=False)
+    google_uid: Optional[str] = Field(default=None, description="Firebase Google UID.")
+    phone_number: Optional[str] = Field(default=None, description="Verified phone number (unique).")
+    is_phone_verified: bool = Field(default=False)
+    status: UserStatus = Field(default=UserStatus.PENDING_PHONE_VERIFICATION)
+    plan_tier: str = Field(default="free", description="Subscription plan tier.")
+    custom_rate_limits: Optional[dict] = Field(default=None, description="Admin-managed custom rate limits.")
     rate_limit_rpm: int = Field(default=2, ge=0)
-    rate_limit_rpd: int = Field(default=50, ge=0)
+    rate_limit_rpd: int = Field(default=5, ge=0)
     created_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
 
     model_config = {"from_attributes": True}
 
@@ -261,6 +277,45 @@ class UserCreate(BaseModel):
         if not any(char.isdigit() for char in v):
             raise ValueError('Password must contain at least one number')
         return v
+
+
+class UserCreateEmail(BaseModel):
+    """Registration model for email-based sign-up."""
+    email: str = Field(..., min_length=5, max_length=255, description="User email address.")
+    password: str = Field(
+        ..., min_length=8, max_length=128,
+        description="Must be 8+ characters with at least one letter and one number.",
+    )
+    display_name: Optional[str] = Field(
+        default=None, min_length=1, max_length=100,
+        description="User's display name.",
+    )
+    username: Optional[str] = Field(
+        default=None, min_length=3, max_length=50,
+        description="Optional username. Defaults to email prefix.",
+    )
+
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if not any(char.isalpha() for char in v):
+            raise ValueError('Password must contain at least one letter')
+        if not any(char.isdigit() for char in v):
+            raise ValueError('Password must contain at least one number')
+        return v
+
+
+class VerificationSession(BaseModel):
+    """
+    Represents a pending WhatsApp QR phone verification session.
+    Sessions expire after 10 minutes.
+    """
+    id: str = Field(default_factory=_new_id)
+    session_id: str = Field(..., description="Session code in format VERIFY-XXXXXX.")
+    user_id: str = Field(..., description="Foreign key to User.id.")
+    expires_at: datetime = Field(..., description="Session expiration timestamp (10-minute TTL).")
+
+    model_config = {"from_attributes": True}
 
 
 class Token(BaseModel):

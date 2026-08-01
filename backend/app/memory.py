@@ -18,8 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.models.domain import (
-    GraphNode, GraphEdge, NodeType, EdgeRelation, User, UserRole,
-    WorkspaceRole, Workspace, WorkspaceMember, ChatSession, ChatMessage
+    GraphNode, GraphEdge, NodeType, EdgeRelation, User, UserRole, UserStatus,
+    WorkspaceRole, Workspace, WorkspaceMember, ChatSession, ChatMessage,
+    VerificationSession,
 )
 
 Base = declarative_base()
@@ -30,22 +31,65 @@ class UserModel(Base):
     
     id = Column(String(32), primary_key=True)
     username = Column(String(50), unique=True, nullable=False, index=True)
-    hashed_password = Column(String(128), nullable=False)
+    hashed_password = Column(String(128), nullable=True)  # Nullable for Google-only users
     role = Column(Enum(UserRole), default=UserRole.USER)
-    is_approved = Column(Boolean, default=False)
+    is_approved = Column(Boolean, default=True)
     rate_limit_rpm = Column(Integer, default=2)
-    rate_limit_rpd = Column(Integer, default=50)
+    rate_limit_rpd = Column(Integer, default=5)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+    # ── New MFA / Auth fields ──────────────────────────────────────────
+    email = Column(String(255), unique=True, nullable=True, index=True)
+    is_email_verified = Column(Boolean, default=False)
+    google_uid = Column(String(128), unique=True, nullable=True)
+    phone_number = Column(String(20), unique=True, nullable=True, index=True)  # UNIQUE constraint
+    is_phone_verified = Column(Boolean, default=False)
+    status = Column(String(40), default="ACTIVE")  # Existing users grandfathered as ACTIVE
+    plan_tier = Column(String(20), default="free")
+    custom_rate_limits = Column(JSON, nullable=True)
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc)
+    )
+
     def to_domain(self) -> User:
+        now = datetime.now(timezone.utc)
         return User(
             id=self.id,
             username=self.username,
-            role=self.role,
-            is_approved=self.is_approved,
-            rate_limit_rpm=self.rate_limit_rpm,
-            rate_limit_rpd=self.rate_limit_rpd,
-            created_at=self.created_at
+            email=self.email,
+            role=self.role if self.role is not None else UserRole.USER,
+            is_approved=self.is_approved if self.is_approved is not None else False,
+            is_email_verified=self.is_email_verified if self.is_email_verified is not None else False,
+            google_uid=self.google_uid,
+            phone_number=self.phone_number,
+            is_phone_verified=self.is_phone_verified if self.is_phone_verified is not None else False,
+            status=self.status or UserStatus.ACTIVE,
+            plan_tier=self.plan_tier or "free",
+            custom_rate_limits=self.custom_rate_limits,
+            rate_limit_rpm=self.rate_limit_rpm if self.rate_limit_rpm is not None else 2,
+            rate_limit_rpd=self.rate_limit_rpd if self.rate_limit_rpd is not None else 50,
+            created_at=self.created_at or now,
+            updated_at=self.updated_at or self.created_at or now,
+        )
+
+
+class VerificationSessionModel(Base):
+    """SQLAlchemy ORM model for WhatsApp QR phone verification sessions."""
+    __tablename__ = "verification_sessions"
+
+    id = Column(String(32), primary_key=True)
+    session_id = Column(String(20), unique=True, nullable=False, index=True)  # "VERIFY-XXXXXX"
+    user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+    def to_domain(self) -> VerificationSession:
+        return VerificationSession(
+            id=self.id,
+            session_id=self.session_id,
+            user_id=self.user_id,
+            expires_at=self.expires_at,
         )
 
 

@@ -17,7 +17,7 @@ from app.models import (
 
 
 def test_graph_node_defaults():
-    node = GraphNode(label="Test Concept")
+    node = GraphNode(workspace_id="ws_1", label="Test Concept")
     assert node.label == "Test Concept"
     assert node.node_type == NodeType.CONCEPT
     assert node.weight == 1.0
@@ -25,7 +25,7 @@ def test_graph_node_defaults():
 
 
 def test_graph_node_roundtrip():
-    node = GraphNode(label="Roundtrip", node_type=NodeType.FACT, content="Some fact.")
+    node = GraphNode(workspace_id="ws_1", label="Roundtrip", node_type=NodeType.FACT, content="Some fact.")
     data = node.model_dump_json()
     restored = GraphNode.model_validate_json(data)
     assert restored.label == node.label
@@ -33,7 +33,7 @@ def test_graph_node_roundtrip():
 
 
 def test_graph_edge_defaults():
-    edge = GraphEdge(source_id="aaa", target_id="bbb")
+    edge = GraphEdge(workspace_id="ws_1", source_id="aaa", target_id="bbb")
     assert edge.relation == EdgeRelation.RELATES_TO
     assert edge.weight == 1.0
 

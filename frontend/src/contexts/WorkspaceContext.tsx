@@ -46,7 +46,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Fetch workspaces
   useEffect(() => {
-    if (!token) return;
+    if (!token || !user?.is_phone_verified || user?.status !== 'ACTIVE') return;
     fetch(`${API_URL}/workspaces`, { headers: { Authorization: `Bearer ${token}` } })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);

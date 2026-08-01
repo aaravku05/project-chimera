@@ -35,10 +35,14 @@ def main():
             input("Press Enter to exit...")
             return
 
-    # Locate ngrok executable
-    ngrok_cmd = shutil.which("ngrok") or "ngrok"
+    # Locate node executable for WhatsApp sidecar
+    node_cmd = shutil.which("node") or "node"
+    sidecar_dir = os.path.join(backend_dir, "whatsapp-sidecar")
+    sidecar_script = os.path.join(sidecar_dir, "src", "index.js")
+    
+    sidecar_process = None
 
-    print("[1/2] Starting FastAPI Backend on port 8000...")
+    print("[1/3] Starting FastAPI Backend on port 8000...")
     try:
         backend_process = subprocess.Popen(
             [venv_python, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
@@ -53,7 +57,25 @@ def main():
     # Give backend a moment to bind to the port
     time.sleep(2)
     
-    print("[2/2] Exposing backend via Ngrok permanent URL...")
+    # Start WhatsApp Sidecar if available
+    if os.path.exists(sidecar_script) and shutil.which("node"):
+        print("[2/3] Starting WhatsApp Bot Sidecar on port 3001...")
+        try:
+            sidecar_process = subprocess.Popen(
+                [node_cmd, "src/index.js"],
+                cwd=sidecar_dir,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+            )
+            time.sleep(1)
+        except Exception as e:
+            print(f"Warning: Could not start WhatsApp sidecar ({e}). Phone verification will run offline.")
+    else:
+        print("[2/3] Skipping WhatsApp Sidecar (Node.js or sidecar script not found)...")
+
+    # Locate ngrok executable
+    ngrok_cmd = shutil.which("ngrok") or "ngrok"
+
+    print("[3/3] Exposing backend via Ngrok permanent URL...")
     print("Permanent URL: https://cheerful-trout-ace.ngrok-free.app")
     
     ngrok_process = None
@@ -66,12 +88,14 @@ def main():
         print(f"Warning: Could not start ngrok ({e}). Backend will run locally only.")
     
     print("\n" + "=" * 60)
-    print("STATUS    : ONLINE")
-    print("Local URL : http://localhost:8000")
+    print("STATUS          : ONLINE")
+    print("Local Backend   : http://localhost:8000")
+    if sidecar_process:
+        print("WhatsApp Bot    : http://localhost:3001")
     if ngrok_process:
-        print("Ngrok URL : https://cheerful-trout-ace.ngrok-free.app")
+        print("Ngrok Tunnel    : https://cheerful-trout-ace.ngrok-free.app")
     print("=" * 60)
-    print("Keep this window open. Press Ctrl+C to safely shut down both servers.")
+    print("Keep this window open. Press Ctrl+C to safely shut down all servers.")
     
     try:
         while True:
@@ -79,6 +103,9 @@ def main():
             # Check if processes crashed
             if backend_process.poll() is not None:
                 print("\n[CRITICAL] Backend process stopped unexpectedly.")
+                break
+            if sidecar_process and sidecar_process.poll() is not None:
+                print("\n[WARNING] WhatsApp sidecar process stopped unexpectedly.")
                 break
             if ngrok_process and ngrok_process.poll() is not None:
                 print("\n[WARNING] Ngrok process stopped unexpectedly.")
@@ -95,6 +122,11 @@ def main():
                     backend_process.send_signal(signal.CTRL_BREAK_EVENT)
                 else:
                     backend_process.terminate()
+            if sidecar_process and sidecar_process.poll() is None:
+                if os.name == 'nt':
+                    sidecar_process.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    sidecar_process.terminate()
             if ngrok_process and ngrok_process.poll() is None:
                 if os.name == 'nt':
                     ngrok_process.send_signal(signal.CTRL_BREAK_EVENT)

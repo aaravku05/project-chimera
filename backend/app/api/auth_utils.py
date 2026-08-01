@@ -45,13 +45,20 @@ async def get_current_user(
     )
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        # Support both 'sub' (username, legacy) and 'user_id' (new) claims
         username: str = payload.get("sub")
-        if username is None:
+        user_id: str = payload.get("user_id")
+        if username is None and user_id is None:
             raise credentials_exception
     except jwt.InvalidTokenError:
         raise credentials_exception
-        
-    result = await session.execute(select(UserModel).filter_by(username=username))
+    
+    # Look up by user_id first (new tokens), fall back to username (legacy tokens)
+    if user_id:
+        result = await session.execute(select(UserModel).filter_by(id=user_id))
+    else:
+        result = await session.execute(select(UserModel).filter_by(username=username))
+    
     user_model = result.scalar_one_or_none()
     if user_model is None:
         raise credentials_exception
@@ -63,6 +70,15 @@ async def get_current_approved_user(current_user: User = Depends(get_current_use
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is pending admin approval."
+        )
+    return current_user
+
+async def get_current_verified_user(current_user: User = Depends(get_current_approved_user)) -> User:
+    """Ensures user has completed phone verification and is ACTIVE."""
+    if not current_user.is_phone_verified or current_user.status != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="PHONE_VERIFICATION_REQUIRED"
         )
     return current_user
 

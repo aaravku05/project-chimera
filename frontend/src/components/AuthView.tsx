@@ -2,27 +2,35 @@ import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { ChimeraLogo } from './ChimeraLogo';
-import { ArrowRight, UserPlus, CheckCircle, Sun, Moon } from 'lucide-react';
+import { ArrowRight, UserPlus, Sun, Moon, Mail, Lock, User as UserIcon } from 'lucide-react';
+import { signInWithGoogle } from '../lib/firebase';
 
 export const AuthView: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
-  const [username, setUsername] = useState('');
+  
+  // Login State
+  const [emailOrUsername, setEmailOrUsername] = useState('');
+  
+  // Signup State
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  
   const [error, setError] = useState('');
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setIsSuccess(false);
     const backendUrl = import.meta.env.VITE_API_URL || '';
 
     try {
       if (isLogin) {
         const formData = new URLSearchParams();
-        formData.append('username', username);
+        formData.append('username', emailOrUsername);
         formData.append('password', password);
 
         const res = await fetch(`${backendUrl}/api/auth/login`, {
@@ -35,24 +43,80 @@ export const AuthView: React.FC = () => {
           const data = await res.json();
           login(data.access_token);
         } else {
-          setError('Invalid credentials. Please verify your identity.');
+          setError('Invalid credentials. Please check your details and try again.');
         }
       } else {
-        const res = await fetch(`${backendUrl}/api/auth/register`, {
+        // Signup Validation
+        if (!name.trim()) {
+          setError('Please enter your full name.');
+          return;
+        }
+        if (!email.includes('@')) {
+          setError('Please enter a valid email address.');
+          return;
+        }
+        if (password.length < 8) {
+          setError('Password must be at least 8 characters long.');
+          return;
+        }
+        if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+          setError('Password must contain at least one letter and one number.');
+          return;
+        }
+        if (password !== confirmPassword) {
+          setError('Passwords do not match.');
+          return;
+        }
+
+        const res = await fetch(`${backendUrl}/api/auth/register/email`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({
+            display_name: name.trim(),
+            email: email.trim(),
+            password,
+          }),
         });
         
         if (res.ok) {
-          setIsSuccess(true);
-          setTimeout(() => setIsLogin(true), 1500);
+          const data = await res.json();
+          // Auto-login: registration returns JWT token directly
+          login(data.access_token);
         } else {
-          setError('Registration failed. Username might be taken.');
+          const data = await res.json();
+          setError(data.detail || 'Registration failed. Email might already be registered.');
         }
       }
     } catch {
-      setError('Network synchronization error. Check connection.');
+      setError('Network connection error. Please check backend status.');
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setIsGoogleLoading(true);
+    const backendUrl = import.meta.env.VITE_API_URL || '';
+
+    try {
+      const idToken = await signInWithGoogle();
+      const res = await fetch(`${backendUrl}/api/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        login(data.access_token);
+      } else {
+        const data = await res.json();
+        setError(data.detail || 'Google sign-in failed on backend.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Google sign-in popup failed or was closed.');
+    } finally {
+      setIsGoogleLoading(false);
     }
   };
 
@@ -77,7 +141,7 @@ export const AuthView: React.FC = () => {
       <div className="w-full max-w-md z-10 relative">
         
         {/* Floating Brand Badge */}
-        <div className="flex flex-col items-center mb-8">
+        <div className="flex flex-col items-center mb-6">
           <ChimeraLogo size="xl" className="items-center" />
         </div>
 
@@ -92,40 +156,121 @@ export const AuthView: React.FC = () => {
             </p>
           </div>
 
+          {/* Google OAuth Button */}
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={isGoogleLoading}
+            className="w-full flex items-center justify-center gap-3 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 font-extrabold py-3.5 px-4 rounded-2xl shadow-sm hover:shadow transition-all cursor-pointer mb-5 text-sm"
+          >
+            <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+              />
+            </svg>
+            {isGoogleLoading ? 'Connecting...' : 'Continue with Google'}
+          </button>
+
+          <div className="relative flex py-2 items-center mb-5">
+            <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800"></div>
+            <span className="flex-shrink mx-4 text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Or email & password</span>
+            <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800"></div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-300 dark:border-red-900/60 text-red-700 dark:text-red-400 text-xs font-bold animate-in fade-in zoom-in-95 backdrop-blur-md">
                 {error}
               </div>
             )}
-            
-            {isSuccess && (
-              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-300 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center gap-2 animate-in fade-in zoom-in-95 backdrop-blur-md">
-                <CheckCircle className="w-4 h-4 text-emerald-500" /> Registration successful! Redirecting to sign in...
-              </div>
-            )}
 
             <div className="space-y-3.5">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
-                  required
-                />
-              </div>
-              <div className="relative">
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
-                  required
-                />
-              </div>
+              {isLogin ? (
+                <>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Email or Username"
+                      value={emailOrUsername}
+                      onChange={(e) => setEmailOrUsername(e.target.value)}
+                      className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 pl-11 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
+                      required
+                    />
+                    <Mail className="w-4 h-4 text-zinc-400 absolute left-4 top-4.5" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      placeholder="Password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 pl-11 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
+                      required
+                    />
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-4 top-4.5" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 pl-11 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
+                      required
+                    />
+                    <UserIcon className="w-4 h-4 text-zinc-400 absolute left-4 top-4.5" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      placeholder="Email Address"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 pl-11 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
+                      required
+                    />
+                    <Mail className="w-4 h-4 text-zinc-400 absolute left-4 top-4.5" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      placeholder="Password (min 8 chars, 1 letter, 1 number)"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 pl-11 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
+                      required
+                    />
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-4 top-4.5" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      placeholder="Confirm Password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-4 pl-11 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-semibold text-sm shadow-sm"
+                      required
+                    />
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-4 top-4.5" />
+                  </div>
+                </>
+              )}
             </div>
 
             <button
@@ -144,7 +289,7 @@ export const AuthView: React.FC = () => {
             <p className="text-zinc-600 dark:text-zinc-400 text-xs font-semibold">
               {isLogin ? "New to Chimera? " : "Already have an account? "}
               <button
-                onClick={() => { setIsLogin(!isLogin); setError(''); setIsSuccess(false); }}
+                onClick={() => { setIsLogin(!isLogin); setError(''); }}
                 className="text-indigo-600 dark:text-indigo-400 hover:underline font-extrabold transition-colors ml-1 cursor-pointer"
               >
                 {isLogin ? 'Sign up' : 'Log in instead'}

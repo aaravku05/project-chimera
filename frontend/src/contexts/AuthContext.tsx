@@ -3,9 +3,16 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 interface User {
   id: string;
   username: string;
+  email?: string;
   role: string;
   is_approved: boolean;
+  is_email_verified: boolean;
+  is_phone_verified: boolean;
+  phone_number?: string;
+  status: string;
+  plan_tier: string;
   rate_limit_rpm: number;
+  rate_limit_rpd: number;
 }
 
 interface AuthContextType {
@@ -14,6 +21,7 @@ interface AuthContextType {
   login: (token: string) => void;
   logout: () => void;
   isLoading: boolean;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -23,34 +31,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchUser = async () => {
-      if (!token) {
-        setUser(null);
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-      try {
-        const backendUrl = import.meta.env.VITE_API_URL || '';
-        const res = await fetch(`${backendUrl}/api/auth/me`, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
-        if (res.ok) {
-          const userData = await res.json();
-          setUser(userData);
-        } else {
-          localStorage.removeItem('token');
-          setToken(null);
+  const fetchUser = async () => {
+    if (!token) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`
         }
-      } catch (err) {
-        console.error("Auth verification failed", err);
-      } finally {
-        setIsLoading(false);
+      });
+      if (res.ok) {
+        const userData = await res.json();
+        setUser(userData);
+      } else {
+        localStorage.removeItem('token');
+        setToken(null);
       }
-    };
+    } catch (err) {
+      console.error("Auth verification failed", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchUser();
   }, [token]);
 
@@ -66,8 +75,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  const refreshUser = async () => {
+    await fetchUser();
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, isLoading, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
@@ -80,3 +93,4 @@ export const useAuth = () => {
   }
   return context;
 };
+

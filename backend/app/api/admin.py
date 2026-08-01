@@ -37,6 +37,26 @@ async def approve_user(
     await session.commit()
     return {"status": "success", "message": "User approved"}
 
+class StatusUpdate(BaseModel):
+    status: str
+
+@router.post("/users/{user_id}/status")
+async def update_user_status(
+    user_id: str,
+    status_data: StatusUpdate,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin_user)
+):
+    if status_data.status not in ("PENDING_PHONE_VERIFICATION", "ACTIVE", "SUSPENDED"):
+        raise HTTPException(status_code=400, detail="Invalid status value")
+        
+    stmt = update(UserModel).where(UserModel.id == user_id).values(status=status_data.status)
+    result = await session.execute(stmt)
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    await session.commit()
+    return {"status": "success", "message": f"User status updated to {status_data.status}"}
+
 @router.post("/users/{user_id}/limits")
 async def update_rate_limits(
     user_id: str,
