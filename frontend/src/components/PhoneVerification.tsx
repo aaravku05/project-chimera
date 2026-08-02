@@ -18,7 +18,6 @@ export const PhoneVerification: React.FC = () => {
   const navigate = useNavigate();
 
   const [sessionId, setSessionId] = useState('');
-  const [qrUrl, setQrUrl] = useState('');
   const [expiresAt, setExpiresAt] = useState<Date | null>(null);
   const [timeLeft, setTimeLeft] = useState(0);
   const [status, setStatus] = useState<'loading' | 'active' | 'expired' | 'success' | 'error'>('loading');
@@ -60,7 +59,6 @@ export const PhoneVerification: React.FC = () => {
 
       const data = await res.json();
       setSessionId(data.session_id);
-      setQrUrl(data.qr_url);
       setExpiresAt(new Date(data.expires_at));
       setStatus('active');
 
