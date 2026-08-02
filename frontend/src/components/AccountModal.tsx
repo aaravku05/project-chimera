@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { X, User as UserIcon, Lock, Mail, Phone, ShieldCheck, Key, Save, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, User as UserIcon, Lock, Mail, Hash, ShieldCheck, Key, Save, CheckCircle2, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface AccountModalProps {
@@ -204,11 +204,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
                 </div>
               </div>
 
-              {/* Phone Number (Hard-Locked) */}
+              {/* User ID (Hard-Locked) */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-xs font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
-                    Phone Number
+                    User ID
                   </label>
                   <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3" /> VERIFIED & LOCKED
@@ -221,7 +221,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
                     disabled
                     className="w-full bg-zinc-200/50 dark:bg-zinc-900/60 border border-zinc-300/40 dark:border-zinc-800/60 rounded-2xl p-3.5 pl-11 pr-10 text-zinc-500 dark:text-zinc-400 font-mono text-xs cursor-not-allowed select-none"
                   />
-                  <Phone className="w-4 h-4 text-zinc-400 absolute left-4 top-4" />
+                  <Hash className="w-4 h-4 text-zinc-400 absolute left-4 top-4" />
                   <Lock className="w-3.5 h-3.5 text-zinc-400 absolute right-4 top-4" />
                 </div>
               </div>

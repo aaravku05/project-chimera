@@ -173,7 +173,7 @@ export const AdminDashboard: React.FC = () => {
                   <th className="p-4">User Identity</th>
                   <th className="p-4">Role</th>
                   <th className="p-4">Account Status</th>
-                  <th className="p-4">Phone Verification</th>
+                  <th className="p-4">User ID Verification</th>
                   <th className="p-4">Quotas (RPM / RPD)</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
