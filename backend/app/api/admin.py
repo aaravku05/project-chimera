@@ -57,6 +57,39 @@ async def update_user_status(
     await session.commit()
     return {"status": "success", "message": f"User status updated to {status_data.status}"}
 
+
+class PhoneOverrideRequest(BaseModel):
+    phone_number: str
+    is_phone_verified: bool = True
+    status: str = "ACTIVE"
+
+
+@router.post("/users/{user_id}/verify-phone-override")
+async def override_user_phone(
+    user_id: str,
+    data: PhoneOverrideRequest,
+    session: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin_user)
+):
+    """Admin manual override to verify a user's phone number and set account status to ACTIVE."""
+    raw_phone = data.phone_number.strip()
+    if not raw_phone:
+        raw_phone = "+910000000000"
+    elif not raw_phone.startswith("+"):
+        raw_phone = f"+{raw_phone}"
+
+    stmt = update(UserModel).where(UserModel.id == user_id).values(
+        phone_number=raw_phone,
+        is_phone_verified=data.is_phone_verified,
+        status=data.status
+    )
+    result = await session.execute(stmt)
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    await session.commit()
+    return {"status": "success", "message": "Phone number and verification status updated by admin."}
+
+
 @router.post("/users/{user_id}/limits")
 async def update_rate_limits(
     user_id: str,
