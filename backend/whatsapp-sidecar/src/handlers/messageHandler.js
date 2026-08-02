@@ -18,7 +18,7 @@ function setSocketIO(socketIO) {
  * Extract real phone number from WhatsApp message key.
  * Prioritizes @s.whatsapp.net phone JIDs over Meta internal LID (@lid).
  */
-async function extractPhoneNumber(msg, sock) {
+function extractPhoneNumber(msg) {
   if (typeof msg === "string") {
     const clean = msg.split("@")[0].split(":")[0].replace(/\D/g, "");
     return clean ? `+${clean}` : "";
@@ -40,20 +40,8 @@ async function extractPhoneNumber(msg, sock) {
   else if (msg.key.remoteJid && msg.key.remoteJid.includes("@s.whatsapp.net")) {
     jid = msg.key.remoteJid;
   }
-  // 4. Try resolving via Baileys sock.onWhatsApp if available
-  else if (msg.key.remoteJid && sock && typeof sock.onWhatsApp === "function") {
-    try {
-      const results = await sock.onWhatsApp(msg.key.remoteJid);
-      if (results && results.length > 0 && results[0].jid) {
-        jid = results[0].jid;
-      }
-    } catch {
-      // Ignore lookup failure
-    }
-  }
-
-  // Fallback to any JID
-  if (!jid) {
+  // 4. Fallback to any JID
+  else {
     jid = msg.key.remoteJid || msg.key.participant || "";
   }
 
@@ -90,9 +78,8 @@ async function handleIncomingMessage(msg, sock) {
   const backendUrl = process.env.CHIMERA_BACKEND_URL || "http://localhost:8000";
   const text = extractMessageText(msg).trim();
   const senderJid = msg.key.remoteJid;
-  const senderPhone = await extractPhoneNumber(msg, sock);
+  const senderPhone = extractPhoneNumber(msg);
 
-  console.log(`[MessageHandler] Raw msg object:`, JSON.stringify({ key: msg.key, pushName: msg.pushName }, null, 2));
   console.log(`[MessageHandler] From: ${senderPhone} | Text: "${text}"`);
 
   // Only process VERIFY- messages (case-insensitive check)
