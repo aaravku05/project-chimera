@@ -209,11 +209,11 @@ export const PhoneVerification: React.FC = () => {
           <div className="text-center mb-6">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold mb-4">
               <Smartphone className="w-4 h-4" />
-              WHATSAPP PHONE VERIFICATION
+              WHATSAPP IDENTITY VERIFICATION
             </div>
-            <h2 className="text-2xl font-extrabold tracking-tight">Verify Your Phone Number</h2>
+            <h2 className="text-2xl font-extrabold tracking-tight">Verify Your WhatsApp Identity</h2>
             <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 mt-2 max-w-sm mx-auto">
-              Scan the QR code with your phone camera to pair your mobile number with your account.
+              Scan the QR code with your phone camera to link your WhatsApp account with Chimera.
             </p>
 
             {user?.email && !user?.is_email_verified && (
@@ -235,7 +235,7 @@ export const PhoneVerification: React.FC = () => {
           {status === 'success' ? (
             <div className="w-full py-10 rounded-2xl bg-emerald-500/10 flex flex-col items-center justify-center border border-emerald-500/30 gap-4 animate-in zoom-in-95">
               <CheckCircle className="w-16 h-16 text-emerald-500 animate-bounce" />
-              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">Phone Verified Successfully!</p>
+              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">WhatsApp Identity Verified!</p>
               <p className="text-xs text-zinc-500">Redirecting to Cognition OS...</p>
             </div>
           ) : (
