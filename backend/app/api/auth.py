@@ -397,11 +397,6 @@ async def verify_email(token: str, session: AsyncSession = Depends(get_db)):
 
 @router.post("/qr-session", response_model=QRSessionResponse)
 async def create_qr_session(
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db)
-):
-@router.post("/qr-session", response_model=QRSessionResponse)
-async def create_qr_session(
     data: Optional[QRSessionCreateRequest] = None,
     current_user: User = Depends(get_current_approved_user),
     session: AsyncSession = Depends(get_db)
