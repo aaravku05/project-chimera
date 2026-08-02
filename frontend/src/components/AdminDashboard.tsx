@@ -54,8 +54,8 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handlePhoneOverride = async (userId: string, currentPhone: string) => {
-    const defaultPhone = currentPhone || "+919876543210";
-    const phoneInput = prompt("Enter phone number to force-verify for this user:", defaultPhone);
+    const defaultPhone = currentPhone && currentPhone !== "+910000000000" ? currentPhone : "";
+    const phoneInput = prompt("Enter phone number to verify for this user (e.g. +919876543210):", defaultPhone);
     if (phoneInput === null) return;
 
     try {
