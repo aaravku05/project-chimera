@@ -123,6 +123,10 @@ async def delete_user(
     if user_id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
     
+    # 0. Delete any verification sessions associated with this user
+    from app.memory import VerificationSessionModel
+    await session.execute(sa_delete(VerificationSessionModel).where(VerificationSessionModel.user_id == user_id))
+
     # 1. Clean up all sessions and messages created by this user across any workspace
     all_sess_ids_stmt = select(ChatSessionModel.id).where(ChatSessionModel.user_id == user_id)
     all_sess_ids = [row[0] for row in (await session.execute(all_sess_ids_stmt)).all()]

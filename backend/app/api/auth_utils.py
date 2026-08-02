@@ -63,6 +63,12 @@ async def get_current_user(
     if user_model is None:
         raise credentials_exception
         
+    if user_model.status == "SUSPENDED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account has been suspended. Please contact administrator."
+        )
+        
     return user_model.to_domain()
 
 async def get_current_approved_user(current_user: User = Depends(get_current_user)) -> User:
