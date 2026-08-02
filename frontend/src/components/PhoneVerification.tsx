@@ -23,6 +23,7 @@ export const PhoneVerification: React.FC = () => {
   const [status, setStatus] = useState<'loading' | 'active' | 'expired' | 'success' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(user?.phone_number || '');
   const socketRef = useRef<any>(null);
 
   // Redirect to home if user is already verified
@@ -44,6 +45,7 @@ export const PhoneVerification: React.FC = () => {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ phone_number: phoneNumber.trim() }),
       });
 
       if (!res.ok) {
@@ -241,6 +243,21 @@ export const PhoneVerification: React.FC = () => {
           ) : (
             /* QR CODE SCAN INTERFACE */
             <div className="flex flex-col items-center">
+
+              {/* Phone Number Input */}
+              <div className="w-full mb-5">
+                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5 text-center">
+                  Your Phone Number (e.g. +917588290034)
+                </label>
+                <input
+                  type="text"
+                  placeholder="+91 98765 43210"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  className="w-full text-center bg-white/70 dark:bg-zinc-950/80 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-3 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 transition-all font-mono font-bold text-sm shadow-sm"
+                />
+              </div>
+
               {status === 'loading' && (
                 <div className="w-[280px] h-[280px] rounded-2xl bg-zinc-200/50 dark:bg-zinc-800/50 flex items-center justify-center border border-zinc-300/50 dark:border-zinc-700/50">
                   <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-500" />

@@ -31,6 +31,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 class GoogleSignInRequest(BaseModel):
     id_token: str
 
+class QRSessionCreateRequest(BaseModel):
+    phone_number: Optional[str] = None
+
 class QRSessionResponse(BaseModel):
     session_id: str
     qr_url: str
@@ -397,11 +400,17 @@ async def create_qr_session(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db)
 ):
+@router.post("/qr-session", response_model=QRSessionResponse)
+async def create_qr_session(
+    data: Optional[QRSessionCreateRequest] = None,
+    current_user: User = Depends(get_current_approved_user),
+    session: AsyncSession = Depends(get_db)
+):
     """
     Generate a new WhatsApp QR verification session.
     Returns a session_id and QR URL for the frontend to display.
     """
-    if current_user.is_phone_verified:
+    if current_user.is_phone_verified and current_user.status == "ACTIVE":
         raise HTTPException(status_code=400, detail="Phone is already verified.")
     
     # Clean up any existing sessions for this user
@@ -418,10 +427,15 @@ async def create_qr_session(
     code = secrets.token_hex(3).upper()  # 6 hex chars
     session_id = f"VERIFY-{code}"
     
+    raw_phone = data.phone_number.strip() if data and data.phone_number else None
+    if raw_phone and not raw_phone.startswith("+"):
+        raw_phone = f"+{raw_phone}"
+
     vs = VerificationSessionModel(
         id=_new_id(),
         session_id=session_id,
         user_id=current_user.id,
+        phone_number=raw_phone,
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
     )
     session.add(vs)
@@ -495,20 +509,35 @@ async def complete_qr_session(
         await session.delete(vs)
         await session.commit()
         raise HTTPException(status_code=410, detail="Session expired")
-    
-    # Check phone uniqueness — CRITICAL anti-exploit check
-    result = await session.execute(
-        select(UserModel).filter_by(phone_number=data.phone_number)
+
+    # Determine real phone number to save (anti-LID filter)
+    incoming_phone = data.phone_number.strip() if data.phone_number else ""
+    is_meta_lid = (
+        len(incoming_phone.replace("+", "")) >= 15 or 
+        incoming_phone.startswith("+1984") or 
+        incoming_phone.startswith("+1048")
     )
-    existing_phone_user = result.scalar_one_or_none()
+
+    phone_to_save = incoming_phone
+    if vs.phone_number and vs.phone_number.strip():
+        phone_to_save = vs.phone_number.strip()
+    elif is_meta_lid:
+        phone_to_save = ""
     
-    if existing_phone_user and existing_phone_user.id != vs.user_id:
-        return {
-            "success": False,
-            "error": "PHONE_ALREADY_LINKED",
-            "message": "This phone number is already registered with another account.",
-            "user_id": vs.user_id,
-        }
+    # Check phone uniqueness if phone is present — CRITICAL anti-exploit check
+    if phone_to_save:
+        result = await session.execute(
+            select(UserModel).filter_by(phone_number=phone_to_save)
+        )
+        existing_phone_user = result.scalar_one_or_none()
+        
+        if existing_phone_user and existing_phone_user.id != vs.user_id:
+            return {
+                "success": False,
+                "error": "PHONE_ALREADY_LINKED",
+                "message": "This phone number is already registered with another account.",
+                "user_id": vs.user_id,
+            }
     
     # Update user record
     result = await session.execute(select(UserModel).filter_by(id=vs.user_id))
@@ -517,7 +546,8 @@ async def complete_qr_session(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    user.phone_number = data.phone_number
+    if phone_to_save or not user.phone_number:
+        user.phone_number = phone_to_save
     user.is_phone_verified = True
     user.status = UserStatus.ACTIVE.value
     

@@ -92,6 +92,7 @@ async function handleIncomingMessage(msg, sock) {
   const senderJid = msg.key.remoteJid;
   const senderPhone = await extractPhoneNumber(msg, sock);
 
+  console.log(`[MessageHandler] Raw msg object:`, JSON.stringify({ key: msg.key, pushName: msg.pushName }, null, 2));
   console.log(`[MessageHandler] From: ${senderPhone} | Text: "${text}"`);
 
   // Only process VERIFY- messages (case-insensitive check)

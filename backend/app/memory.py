@@ -82,6 +82,7 @@ class VerificationSessionModel(Base):
     id = Column(String(32), primary_key=True)
     session_id = Column(String(20), unique=True, nullable=False, index=True)  # "VERIFY-XXXXXX"
     user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
+    phone_number = Column(String(30), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
     def to_domain(self) -> VerificationSession:
