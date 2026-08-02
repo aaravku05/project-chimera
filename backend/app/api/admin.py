@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import update
 
+import httpx
+from app.config import settings
 from app.db.database import get_db
 from app.memory import UserModel
 from app.models.domain import User
@@ -167,3 +169,62 @@ async def delete_user(
         
     await session.commit()
     return {"status": "success", "message": "User and all associated data deleted"}
+
+
+# ── WhatsApp Bot Management (Admin Proxy) ──────────────────────────────
+
+class BotPairCodeRequest(BaseModel):
+    phone_number: str
+
+
+@router.get("/bot/status")
+async def get_bot_status(admin: User = Depends(get_current_admin_user)):
+    """Admin endpoint: Check WhatsApp bot connection and active pairing QR status."""
+    sidecar_url = settings.whatsapp_sidecar_url.rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            res = await client.get(f"{sidecar_url}/status")
+            if res.status_code == 200:
+                return res.json()
+            return {"status": "error", "detail": f"Sidecar HTTP {res.status_code}"}
+    except Exception as e:
+        return {"status": "disconnected", "detail": str(e)}
+
+
+@router.post("/bot/pair-code")
+async def get_bot_pairing_code(
+    data: BotPairCodeRequest,
+    admin: User = Depends(get_current_admin_user)
+):
+    """Admin endpoint: Request an 8-digit WhatsApp pairing code for remote VPS bot pairing."""
+    sidecar_url = settings.whatsapp_sidecar_url.rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.post(
+                f"{sidecar_url}/pair-code",
+                json={"phoneNumber": data.phone_number}
+            )
+            if res.status_code == 200:
+                return res.json()
+            raise HTTPException(status_code=res.status_code, detail=res.text)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to connect to sidecar: {e}")
+
+
+@router.post("/bot/reset-session")
+async def reset_bot_session(admin: User = Depends(get_current_admin_user)):
+    """Admin endpoint: Reset WhatsApp bot session and force re-pairing."""
+    sidecar_url = settings.whatsapp_sidecar_url.rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.post(f"{sidecar_url}/reset-session")
+            if res.status_code == 200:
+                return res.json()
+            raise HTTPException(status_code=res.status_code, detail=res.text)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to connect to sidecar: {e}")
+

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { ChimeraLogo } from './ChimeraLogo';
-import { Check, Settings2, Trash2, ArrowLeft, PhoneCall } from 'lucide-react';
+import { Check, Settings2, Trash2, ArrowLeft, PhoneCall, QrCode, Key, RefreshCw, Smartphone, ShieldCheck, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -10,8 +10,16 @@ export const AdminDashboard: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
   const navigate = useNavigate();
 
+  // Bot Management State
+  const [botStatus, setBotStatus] = useState<string>('checking...');
+  const [botQrString, setBotQrString] = useState<string | null>(null);
+  const [showQrModal, setShowQrModal] = useState<boolean>(false);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [isBotLoading, setIsBotLoading] = useState<boolean>(false);
+
   useEffect(() => {
     fetchUsers();
+    fetchBotStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -27,6 +35,81 @@ export const AdminDashboard: React.FC = () => {
       }
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const fetchBotStatus = async () => {
+    try {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/admin/bot/status`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setBotStatus(data.status || 'disconnected');
+        setBotQrString(data.qr || null);
+      }
+    } catch (e) {
+      console.error(e);
+      setBotStatus('disconnected');
+    }
+  };
+
+  const handleRequestPairingCode = async () => {
+    const phoneInput = prompt('Enter your Bot Phone Number (with country code, e.g. 917588290034):', '917588290034');
+    if (!phoneInput) return;
+
+    setIsBotLoading(true);
+    try {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/admin/bot/pair-code`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ phone_number: phoneInput.trim() })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setPairingCode(data.pairing_code);
+        toast.success("Pairing Code generated successfully!");
+      } else {
+        const data = await res.json();
+        toast.error(data.detail || "Failed to generate pairing code");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Network error generating pairing code");
+    } finally {
+      setIsBotLoading(false);
+    }
+  };
+
+  const handleResetBotSession = async () => {
+    if (!window.confirm("Are you sure you want to reset the WhatsApp bot session? The bot will disconnect and require re-pairing.")) return;
+
+    setIsBotLoading(true);
+    try {
+      const backendUrl = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${backendUrl}/api/admin/bot/reset-session`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.ok) {
+        toast.success("Bot session reset! Re-pairing is now required.");
+        setPairingCode(null);
+        await fetchBotStatus();
+      } else {
+        toast.error("Failed to reset bot session");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Network error resetting bot session");
+    } finally {
+      setIsBotLoading(false);
     }
   };
 
@@ -152,8 +235,10 @@ export const AdminDashboard: React.FC = () => {
       {/* Background Plasma Orb */}
       <div className="absolute top-[-15%] left-[-10%] w-[50%] h-[50%] rounded-full bg-gradient-to-br from-indigo-500/25 to-purple-600/25 blur-[140px] pointer-events-none opacity-80 animate-plasma-1" />
 
-      <div className="max-w-7xl mx-auto z-10 relative">
-        <div className="flex items-center justify-between mb-8 border-b border-zinc-200/60 dark:border-zinc-800/60 pb-4">
+      <div className="max-w-7xl mx-auto z-10 relative space-y-6">
+        
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-zinc-200/60 dark:border-zinc-800/60 pb-4">
           <div className="flex items-center gap-3">
             <ChimeraLogo size="lg" subtitle="ADMIN CLEARANCE" />
           </div>
@@ -165,6 +250,94 @@ export const AdminDashboard: React.FC = () => {
           </button>
         </div>
 
+        {/* SECURE VPS WHATSAPP BOT CONTROL PANEL */}
+        <div className="glass-card-heavy rounded-3xl p-6 shadow-xl border border-indigo-500/20">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            
+            {/* Left Status Info */}
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-500">
+                <Smartphone className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">
+                    WhatsApp Bot Security & VPS Re-Pairing
+                  </h3>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                    botStatus === 'connected'
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                      : botStatus === 'awaiting_qr_scan'
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                        : 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30'
+                  }`}>
+                    {botStatus}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  Securely manage WhatsApp bot pairing using 8-Digit VPS Codes or authenticated QR.
+                </p>
+              </div>
+            </div>
+
+            {/* Right Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={handleRequestPairingCode}
+                disabled={isBotLoading}
+                className="px-3.5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+                title="Generate 8-digit pairing code for remote VPS (no QR needed)"
+              >
+                <Key className="w-3.5 h-3.5" /> Get 8-Digit Code
+              </button>
+
+              <button
+                onClick={() => { fetchBotStatus(); setShowQrModal(true); }}
+                disabled={isBotLoading}
+                className="px-3.5 py-2.5 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:text-indigo-600 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5 text-indigo-500" /> Secure QR Code
+              </button>
+
+              <button
+                onClick={handleResetBotSession}
+                disabled={isBotLoading}
+                className="px-3.5 py-2.5 bg-red-500/10 text-red-600 hover:bg-red-500 hover:text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Reset bot session directory and force re-pairing"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Reset Session
+              </button>
+            </div>
+          </div>
+
+          {/* Render 8-Digit Pairing Code Display if generated */}
+          {pairingCode && (
+            <div className="mt-4 p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between animate-in fade-in">
+              <div>
+                <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
+                  WhatsApp Remote VPS 8-Digit Pairing Code
+                </p>
+                <div className="flex items-center gap-3 mt-1">
+                  <span className="text-2xl font-mono font-black text-indigo-600 dark:text-indigo-300 tracking-widest">
+                    {pairingCode}
+                  </span>
+                  <button
+                    onClick={() => { navigator.clipboard.writeText(pairingCode); toast.success("Pairing code copied!"); }}
+                    className="p-1.5 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 rounded-lg transition-colors cursor-pointer"
+                    title="Copy Code"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                  Open WhatsApp on Bot phone &rarr; Linked Devices &rarr; Link a Device &rarr; Link with phone number instead and type this code!
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* USER MANAGEMENT TABLE */}
         <div className="glass-card-heavy rounded-3xl overflow-hidden shadow-2xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
@@ -240,7 +413,6 @@ export const AdminDashboard: React.FC = () => {
 
                     {/* Action Buttons */}
                     <td className="p-4 text-right space-x-2">
-                      {/* Manual Phone Verification Override Button */}
                       <button
                         onClick={() => handlePhoneOverride(u.id, u.phone_number)}
                         className="px-3 py-1.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white border border-indigo-200/80 dark:border-indigo-800/80 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer"
@@ -273,6 +445,41 @@ export const AdminDashboard: React.FC = () => {
             </table>
           </div>
         </div>
+
+        {/* AUTHENTICATED ADMIN QR CODE MODAL */}
+        {showQrModal && (
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+            <div className="glass-card-heavy rounded-3xl p-6 max-w-md w-full text-center space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-zinc-200/60 dark:border-zinc-800/60 pb-3">
+                <h4 className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-indigo-500" /> Admin Bot Pairing QR
+                </h4>
+                <button onClick={() => setShowQrModal(false)} className="text-zinc-400 hover:text-zinc-100 text-xs font-bold">
+                  Close
+                </button>
+              </div>
+
+              {botQrString ? (
+                <div className="p-4 bg-white rounded-2xl inline-block mx-auto shadow-md">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(botQrString)}`}
+                    alt="Bot Pairing QR Code"
+                    className="w-[260px] h-[260px]"
+                  />
+                </div>
+              ) : (
+                <div className="py-8 text-center text-xs text-zinc-400">
+                  {botStatus === 'connected' ? '✅ Bot is already connected!' : 'Generating pairing QR code...'}
+                </div>
+              )}
+
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Scan with Bot Phone &rarr; WhatsApp &rarr; Linked Devices &rarr; Link a Device.
+              </p>
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );

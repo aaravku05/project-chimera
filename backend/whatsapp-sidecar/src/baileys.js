@@ -13,11 +13,13 @@ const {
 } = require("@whiskeysockets/baileys");
 const qrcode = require("qrcode-terminal");
 const pino = require("pino");
+const fs = require("fs");
 
 const AUTH_DIR = "./auth_info";
 
 let sock = null;
 let connectionStatus = "disconnected";
+let latestQR = null;
 
 /**
  * Initialize the WhatsApp connection.
@@ -34,7 +36,7 @@ async function initWhatsApp(onMessage) {
   sock = makeWASocket({
     version,
     auth: state,
-    printQRInTerminal: false, // We handle QR display ourselves
+    printQRInTerminal: false, // Handled manually
     logger: pino({ level: "warn" }),
     browser: ["Chimera Bot", "Chrome", "1.0.0"],
   });
@@ -44,27 +46,26 @@ async function initWhatsApp(onMessage) {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
+      latestQR = qr;
       console.log("\n========================================");
       console.log("  SCAN THIS QR CODE WITH WHATSAPP");
-      console.log("  (Bot phone -> WhatsApp -> Linked Devices -> Link a Device)");
+      console.log("  Or open http://localhost:3001/qr in your web browser!");
       console.log("========================================\n");
       qrcode.generate(qr, { small: true });
       connectionStatus = "awaiting_qr_scan";
     }
 
     if (connection === "close") {
-      const statusCode =
-        lastDisconnect?.error?.output?.statusCode || 0;
-      const shouldReconnect =
-        statusCode !== DisconnectReason.loggedOut;
+      const statusCode = lastDisconnect?.error?.output?.statusCode || 0;
+      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
 
       console.log(
         `[Baileys] Connection closed. Status: ${statusCode}. Reconnecting: ${shouldReconnect}`
       );
       connectionStatus = "disconnected";
+      latestQR = null;
 
       if (shouldReconnect) {
-        // Reconnect after a short delay
         setTimeout(() => initWhatsApp(onMessage), 3000);
       } else {
         console.log(
@@ -76,6 +77,7 @@ async function initWhatsApp(onMessage) {
     if (connection === "open") {
       console.log("[Baileys] WhatsApp connection established successfully!");
       connectionStatus = "connected";
+      latestQR = null;
     }
   });
 
@@ -87,10 +89,7 @@ async function initWhatsApp(onMessage) {
     if (type !== "notify") return;
 
     for (const msg of messages) {
-      // Ignore messages sent by the bot itself
       if (msg.key.fromMe) continue;
-
-      // Ignore non-individual chats (groups, broadcasts)
       if (
         !msg.key.remoteJid ||
         msg.key.remoteJid.endsWith("@g.us") ||
@@ -127,8 +126,51 @@ function getConnectionStatus() {
   return connectionStatus;
 }
 
+/**
+ * Get latest active QR string.
+ */
+function getLatestQR() {
+  return latestQR;
+}
+
+/**
+ * Request an 8-digit WhatsApp pairing code for phone number pairing.
+ */
+async function requestPairingCode(phoneNumber) {
+  if (!sock) throw new Error("WhatsApp socket not initialized");
+  const cleanPhone = phoneNumber.replace(/\D/g, "");
+  return await sock.requestPairingCode(cleanPhone);
+}
+
+/**
+ * Programmatically reset auth session and re-initialize connection.
+ */
+async function resetAuthSession(onMessage) {
+  if (sock) {
+    try {
+      sock.ev.removeAllListeners();
+      sock.ws?.close();
+    } catch (e) {
+      console.error("[Baileys] Error closing socket during reset:", e);
+    }
+  }
+  sock = null;
+  connectionStatus = "disconnected";
+  latestQR = null;
+
+  if (fs.existsSync(AUTH_DIR)) {
+    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    console.log("[Baileys] Auth directory cleared.");
+  }
+
+  await initWhatsApp(onMessage);
+}
+
 module.exports = {
   initWhatsApp,
   sendReply,
   getConnectionStatus,
+  getLatestQR,
+  requestPairingCode,
+  resetAuthSession,
 };
