@@ -60,7 +60,8 @@ async def send_verification_email(to_email: str, token: str, base_url: str = "")
         )
     
     from_email = settings.zoho_from_email or settings.zoho_smtp_user
-    verify_url = f"{base_url}/api/auth/verify-email?token={token}"
+    domain_base = (base_url or settings.backend_url).rstrip("/")
+    verify_url = f"{domain_base}/api/auth/verify-email?token={token}"
     
     # Build HTML email
     msg = MIMEMultipart("alternative")

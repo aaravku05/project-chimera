@@ -23,6 +23,8 @@ def main():
         base_dir = os.path.dirname(os.path.abspath(__file__))
     
     backend_dir = os.path.join(base_dir, "backend")
+    frontend_dir = os.path.join(base_dir, "frontend")
+    sidecar_dir = os.path.join(backend_dir, "whatsapp-sidecar")
     venv_python = os.path.join(backend_dir, ".venv", "Scripts", "python.exe")
     
     if not os.path.exists(venv_python):
@@ -35,17 +37,19 @@ def main():
             input("Press Enter to exit...")
             return
 
-    # Locate node executable for WhatsApp sidecar
     node_cmd = shutil.which("node") or "node"
-    sidecar_dir = os.path.join(backend_dir, "whatsapp-sidecar")
-    sidecar_script = os.path.join(sidecar_dir, "src", "index.js")
+    npm_cmd = shutil.which("npm") or "npm"
+    ngrok_cmd = shutil.which("ngrok") or "ngrok"
     
+    backend_process = None
     sidecar_process = None
+    frontend_process = None
+    ngrok_process = None
 
-    print("[1/3] Starting FastAPI Backend on port 8000...")
+    print("[1/4] Starting FastAPI Backend on port 8000...")
     try:
         backend_process = subprocess.Popen(
-            [venv_python, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
+            [venv_python, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"],
             cwd=backend_dir,
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
         )
@@ -54,12 +58,12 @@ def main():
         input("Press Enter to exit...")
         return
     
-    # Give backend a moment to bind to the port
     time.sleep(2)
     
     # Start WhatsApp Sidecar if available
+    sidecar_script = os.path.join(sidecar_dir, "src", "index.js")
     if os.path.exists(sidecar_script) and shutil.which("node"):
-        print("[2/3] Starting WhatsApp Bot Sidecar on port 3001...")
+        print("[2/4] Starting WhatsApp Bot Sidecar on port 3001...")
         try:
             sidecar_process = subprocess.Popen(
                 [node_cmd, "src/index.js"],
@@ -68,27 +72,41 @@ def main():
             )
             time.sleep(1)
         except Exception as e:
-            print(f"Warning: Could not start WhatsApp sidecar ({e}). Phone verification will run offline.")
+            print(f"Warning: Could not start WhatsApp sidecar ({e}).")
     else:
-        print("[2/3] Skipping WhatsApp Sidecar (Node.js or sidecar script not found)...")
+        print("[2/4] Skipping WhatsApp Sidecar (Node.js or sidecar script not found)...")
 
-    # Locate ngrok executable
-    ngrok_cmd = shutil.which("ngrok") or "ngrok"
+    # Start Frontend Dev Server if available
+    if os.path.exists(os.path.join(frontend_dir, "package.json")) and shutil.which("npm"):
+        print("[3/4] Starting Vite Frontend Server on port 5173...")
+        try:
+            frontend_process = subprocess.Popen(
+                [npm_cmd, "run", "dev"],
+                cwd=frontend_dir,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+            )
+            time.sleep(1.5)
+        except Exception as e:
+            print(f"Warning: Could not start Frontend server ({e}).")
+    else:
+        print("[3/4] Skipping Frontend server (npm or frontend package.json not found)...")
 
-    print("[3/3] Exposing backend via Ngrok permanent URL...")
-    print("Permanent URL: https://cheerful-trout-ace.ngrok-free.app")
-    
-    ngrok_process = None
-    try:
-        ngrok_process = subprocess.Popen(
-            [ngrok_cmd, "http", "8000", "--domain=cheerful-trout-ace.ngrok-free.app"],
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
-        )
-    except Exception as e:
-        print(f"Warning: Could not start ngrok ({e}). Backend will run locally only.")
+    # Start Ngrok Tunnel if installed
+    if shutil.which("ngrok"):
+        print("[4/4] Exposing backend via Ngrok tunnel...")
+        try:
+            ngrok_process = subprocess.Popen(
+                [ngrok_cmd, "http", "8000", "--domain=cheerful-trout-ace.ngrok-free.app"],
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+            )
+        except Exception as e:
+            print(f"Warning: Could not start ngrok ({e}).")
+    else:
+        print("[4/4] Skipping Ngrok (ngrok command not found in PATH)...")
     
     print("\n" + "=" * 60)
     print("STATUS          : ONLINE")
+    print("Local Frontend  : http://localhost:5173")
     print("Local Backend   : http://localhost:8000")
     if sidecar_process:
         print("WhatsApp Bot    : http://localhost:3001")
@@ -100,15 +118,8 @@ def main():
     try:
         while True:
             time.sleep(1)
-            # Check if processes crashed
             if backend_process.poll() is not None:
                 print("\n[CRITICAL] Backend process stopped unexpectedly.")
-                break
-            if sidecar_process and sidecar_process.poll() is not None:
-                print("\n[WARNING] WhatsApp sidecar process stopped unexpectedly.")
-                break
-            if ngrok_process and ngrok_process.poll() is not None:
-                print("\n[WARNING] Ngrok process stopped unexpectedly.")
                 break
     except KeyboardInterrupt:
         pass
@@ -116,24 +127,15 @@ def main():
         print(f"\nUnexpected launcher error: {e}")
     finally:
         print("\nShutting down processes...")
-        try:
-            if backend_process and backend_process.poll() is None:
-                if os.name == 'nt':
-                    backend_process.send_signal(signal.CTRL_BREAK_EVENT)
-                else:
-                    backend_process.terminate()
-            if sidecar_process and sidecar_process.poll() is None:
-                if os.name == 'nt':
-                    sidecar_process.send_signal(signal.CTRL_BREAK_EVENT)
-                else:
-                    sidecar_process.terminate()
-            if ngrok_process and ngrok_process.poll() is None:
-                if os.name == 'nt':
-                    ngrok_process.send_signal(signal.CTRL_BREAK_EVENT)
-                else:
-                    ngrok_process.terminate()
-        except Exception:
-            pass
+        for proc in [backend_process, sidecar_process, frontend_process, ngrok_process]:
+            if proc and proc.poll() is None:
+                try:
+                    if os.name == 'nt':
+                        proc.send_signal(signal.CTRL_BREAK_EVENT)
+                    else:
+                        proc.terminate()
+                except Exception:
+                    pass
         time.sleep(1)
         print("Shutdown complete.")
 

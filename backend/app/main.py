@@ -94,18 +94,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ── CORS (dynamic — supports localhost + Vercel domain) ───────────────
+# ── CORS (dynamic — supports localhost, custom domain, and ngrok tunnels) ──
 allowed_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
-# Add the production frontend URL from env if set
-if settings.frontend_url and settings.frontend_url not in allowed_origins:
-    allowed_origins.append(settings.frontend_url)
+if settings.frontend_url:
+    clean_frontend = settings.frontend_url.rstrip("/")
+    if clean_frontend not in allowed_origins:
+        allowed_origins.append(clean_frontend)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origins=allowed_origins if not settings.debug else ["*"],
+    allow_origin_regex=r"https?://.*\.ngrok-free\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -49,10 +49,14 @@ class Settings(BaseSettings):
     gemini_max_output_tokens: int = Field(default=8192, description="Max output tokens per call.")
     gemini_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
 
-    # ── Frontend / CORS ────────────────────────────────────────────────
+    # ── Frontend & Backend Domain URLs ────────────────────────────────
     frontend_url: str = Field(
         default="http://localhost:5173",
-        description="Frontend origin URL for CORS (Vercel domain in production).",
+        description="Frontend origin URL for CORS and email links.",
+    )
+    backend_url: str = Field(
+        default="http://localhost:8000",
+        description="Backend API base URL for generating absolute link URLs.",
     )
 
     # ── Memory / GC Constraints ────────────────────────────────────────
