@@ -1,8 +1,11 @@
 /**
- * Baileys WhatsApp Connection Manager
- * ====================================
- * Initializes and manages the WhatsApp Web socket connection
- * using @whiskeysockets/baileys with multi-file auth state persistence.
+ * Baileys WhatsApp Connection Manager — Production Resilient Edition
+ * ===================================================================
+ * Initializes and manages the WhatsApp Web socket connection with:
+ * - 30s WebSocket keepAliveIntervalMs (prevents NAT & TCP timeouts)
+ * - syncFullHistory: false (prevents memory bloat and query timeout disconnects)
+ * - Clean event listener cleanup on reconnect (prevents memory leaks & duplicate connections)
+ * - Exponential backoff reconnection for transient network drops
  */
 
 const {
@@ -20,25 +23,53 @@ const AUTH_DIR = "./auth_info";
 let sock = null;
 let connectionStatus = "disconnected";
 let latestQR = null;
+let reconnectAttempts = 0;
+const MAX_RECONNECT_ATTEMPTS = 15;
 
 /**
  * Initialize the WhatsApp connection.
- * On first run, displays QR code in terminal for pairing.
- * On subsequent runs, resumes from saved auth state.
  *
  * @param {Function} onMessage - Callback for incoming messages
  * @returns {Object} The Baileys socket instance
  */
 async function initWhatsApp(onMessage) {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion();
+  let version = [2, 3000, 1015901307]; // Safe fallback version
+  try {
+    const fetched = await fetchLatestBaileysVersion();
+    if (fetched && fetched.version) {
+      version = fetched.version;
+    }
+  } catch (vErr) {
+    console.warn("[Baileys] Version fetch warning, using default version:", vErr.message);
+  }
+
+  // Clean up any old socket listeners before creating a new connection
+  if (sock) {
+    try {
+      sock.ev.removeAllListeners();
+      sock.ws?.close();
+    } catch (e) {
+      // Ignore cleanup error
+    }
+    sock = null;
+  }
 
   sock = makeWASocket({
     version,
     auth: state,
-    printQRInTerminal: false, // Handled manually
-    logger: pino({ level: "warn" }),
-    browser: ["Chimera Bot", "Chrome", "1.0.0"],
+    printQRInTerminal: false,
+    logger: pino({ level: "error" }), // Log errors only
+    browser: ["Chimera Cognition OS", "Chrome", "120.0.0"],
+    
+    // ── Resilient Connection Settings ──────────────────────────────────
+    syncFullHistory: false,          // DO NOT download full history (prevents query timeouts)
+    markOnlineOnConnect: false,       // Avoid conflicting with primary phone's online status
+    keepAliveIntervalMs: 30000,       // 30s TCP ping interval to keep connection alive
+    connectTimeoutMs: 60000,         // 60s connection setup timeout
+    defaultQueryTimeoutMs: 60000,     // 60s query timeout
+    retryRequestDelayMs: 500,         // 500ms auto-retry on failed queries
+    generateHighQualityLinkPreview: false,
   });
 
   // ── Connection Events ────────────────────────────────────────────
@@ -57,20 +88,28 @@ async function initWhatsApp(onMessage) {
 
     if (connection === "close") {
       const statusCode = lastDisconnect?.error?.output?.statusCode || 0;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      const isLoggedOut = statusCode === DisconnectReason.loggedOut;
 
       console.log(
-        `[Baileys] Connection closed. Status: ${statusCode}. Reconnecting: ${shouldReconnect}`
+        `[Baileys] Connection closed. Status code: ${statusCode} | Reason: ${lastDisconnect?.error?.message || "Unknown"}`
       );
-      connectionStatus = "disconnected";
+      connectionStatus = isLoggedOut ? "logged_out" : "disconnected";
       latestQR = null;
 
-      if (shouldReconnect) {
-        setTimeout(() => initWhatsApp(onMessage), 3000);
+      if (isLoggedOut) {
+        console.log("[Baileys] Session logged out. Delete ./auth_info and re-pair.");
+        reconnectAttempts = 0;
       } else {
-        console.log(
-          "[Baileys] Logged out. Delete ./auth_info and restart to re-pair."
-        );
+        // Exponential backoff reconnect
+        reconnectAttempts++;
+        const delayMs = Math.min(3000 * Math.pow(1.5, reconnectAttempts - 1), 30000);
+        console.log(`[Baileys] Reconnecting in ${(delayMs / 1000).toFixed(1)}s (Attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`);
+        
+        setTimeout(() => {
+          if (connectionStatus !== "connected") {
+            initWhatsApp(onMessage);
+          }
+        }, delayMs);
       }
     }
 
@@ -78,6 +117,7 @@ async function initWhatsApp(onMessage) {
       console.log("[Baileys] WhatsApp connection established successfully!");
       connectionStatus = "connected";
       latestQR = null;
+      reconnectAttempts = 0; // Reset counter on clean connect
     }
   });
 
@@ -116,7 +156,11 @@ async function sendReply(jid, text) {
     console.error("[Baileys] Cannot send reply — not connected.");
     return;
   }
-  await sock.sendMessage(jid, { text });
+  try {
+    await sock.sendMessage(jid, { text });
+  } catch (err) {
+    console.error("[Baileys] Error sending reply message:", err);
+  }
 }
 
 /**
@@ -151,12 +195,13 @@ async function resetAuthSession(onMessage) {
       sock.ev.removeAllListeners();
       sock.ws?.close();
     } catch (e) {
-      console.error("[Baileys] Error closing socket during reset:", e);
+      // Ignore
     }
   }
   sock = null;
   connectionStatus = "disconnected";
   latestQR = null;
+  reconnectAttempts = 0;
 
   if (fs.existsSync(AUTH_DIR)) {
     fs.rmSync(AUTH_DIR, { recursive: true, force: true });
