@@ -138,6 +138,73 @@ async def send_verification_email(to_email: str, token: str, base_url: str = "")
         raise EmailServiceError("Failed to send verification email. Please try again later.")
 
 
+async def send_password_reset_email(to_email: str, token: str, base_url: str = "") -> bool:
+    """Send a password reset email via Zoho Mail SMTP."""
+    if not settings.zoho_smtp_user or not settings.zoho_smtp_password:
+        raise EmailServiceError(
+            "Email service is not configured. Please set CHIMERA_ZOHO_SMTP_USER and CHIMERA_ZOHO_SMTP_PASSWORD."
+        )
+    
+    from_email = settings.zoho_from_email or settings.zoho_smtp_user
+    frontend_base = (settings.frontend_url or base_url or "http://localhost:5173").rstrip("/")
+    reset_url = f"{frontend_base}/reset-password?token={token}"
+    
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = "Reset your Project Chimera password"
+    msg["From"] = f"Project Chimera <{from_email}>"
+    msg["To"] = to_email
+    
+    text_body = f"""
+    Reset Your Password — Project Chimera
+    
+    Click the link below to reset your password:
+    {reset_url}
+    
+    This link expires in 1 hour.
+    
+    If you did not request a password reset, please ignore this email.
+    """
+    
+    html_body = f"""
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #09090b; color: #fafafa; padding: 40px;">
+        <div style="max-width: 480px; margin: 0 auto; background: #18181b; border-radius: 16px; padding: 32px; border: 1px solid #27272a;">
+            <h1 style="color: #818cf8; font-size: 24px; margin-bottom: 8px;">Project Chimera</h1>
+            <p style="color: #a1a1aa; font-size: 14px; margin-bottom: 24px;">Password Reset Request</p>
+            <hr style="border: none; border-top: 1px solid #27272a; margin: 24px 0;">
+            <p style="font-size: 15px; line-height: 1.6;">We received a request to reset your password. Click the button below to choose a new password:</p>
+            <a href="{reset_url}" style="display: inline-block; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; padding: 14px 28px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 14px; margin: 24px 0;">
+                Reset Password
+            </a>
+            <p style="color: #71717a; font-size: 12px; margin-top: 24px;">This link expires in 1 hour. If you did not request this, you can safely ignore this email.</p>
+        </div>
+    </body>
+    </html>
+    """
+    
+    msg.attach(MIMEText(text_body, "plain"))
+    msg.attach(MIMEText(html_body, "html"))
+    
+    try:
+        use_tls = settings.zoho_smtp_port == 465
+        await aiosmtplib.send(
+            msg,
+            hostname=settings.zoho_smtp_host,
+            port=settings.zoho_smtp_port,
+            username=settings.zoho_smtp_user,
+            password=settings.zoho_smtp_password,
+            use_tls=use_tls,
+            start_tls=not use_tls,
+        )
+        logger.info(f"[EmailService] Password reset email sent to {to_email}")
+        return True
+    except Exception as e:
+        logger.error(f"[EmailService] Failed to send password reset email: {e}")
+        raise EmailServiceError("Failed to send password reset email. Please try again later.")
+
+
 class EmailServiceError(Exception):
     """Custom exception for email service errors with user-friendly messages."""
     pass

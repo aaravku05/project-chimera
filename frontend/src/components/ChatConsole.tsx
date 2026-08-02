@@ -9,8 +9,9 @@ import { useTheme } from '../contexts/ThemeContext';
 import { 
   Shield, LogOut, Eraser, Brain, Copy, Download, Menu, Cpu, Sun, Moon, 
   Send, Sparkles, AlertCircle, RefreshCw, ArrowDown, CheckCircle2,
-  Wrench, Palette, Zap, Info, X
+  Wrench, Palette, Zap, Info, X, User as UserIcon
 } from 'lucide-react';
+import { AccountModal } from './AccountModal';
 import { useNavigate } from 'react-router-dom';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus, vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -112,6 +113,7 @@ export const ChatConsole: React.FC = () => {
   const [selectedMode, setSelectedMode] = useState<'auto' | 'technical' | 'creative'>('auto');
   const [selectedStepModal, setSelectedStepModal] = useState<typeof PIPELINE_STEPS[0] | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
 
   const { messages, phase, resolvedMode, markdown, isProcessing, streamPrompt, clearMessages } = useCognitionStream();
   const { user, logout } = useAuth();
@@ -275,6 +277,15 @@ export const ChatConsole: React.FC = () => {
                   <Eraser className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Clear</span>
                 </button>
               )}
+
+              <button
+                onClick={() => setShowAccountModal(true)}
+                className="flex items-center gap-1.5 px-3 py-2 text-zinc-700 hover:text-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-300 rounded-xl hover:bg-white/80 dark:hover:bg-zinc-800/80 border border-white/50 dark:border-zinc-800/60 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md transition-all shadow-xs cursor-pointer text-xs font-bold"
+                title="My Account"
+              >
+                <UserIcon className="w-3.5 h-3.5 text-indigo-500" />
+                <span className="hidden sm:inline">{user?.username || 'Account'}</span>
+              </button>
 
               <button
                 onClick={toggleTheme}
@@ -732,6 +743,9 @@ export const ChatConsole: React.FC = () => {
 
       {/* Mind View Sidebar */}
       <MindView currentPhase={phase} resolvedMode={resolvedMode} isOpen={isMindViewOpen} onClose={() => setIsMindViewOpen(false)} />
+
+      {/* My Account Modal */}
+      {showAccountModal && <AccountModal onClose={() => setShowAccountModal(false)} />}
     </div>
   );
 };

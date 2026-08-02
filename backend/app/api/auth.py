@@ -46,6 +46,20 @@ class QRCompleteRequest(BaseModel):
 class DirectPhoneVerifyRequest(BaseModel):
     phone_number: str
 
+class ProfileUpdateRequest(BaseModel):
+    display_name: str
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordConfirmRequest(BaseModel):
+    token: str
+    new_password: str
+
 
 from fastapi.responses import HTMLResponse
 
@@ -523,3 +537,143 @@ async def complete_qr_session(
 @router.get("/me", response_model=User)
 async def read_users_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+# ── Account & Password Management ─────────────────────────────────────
+
+@router.put("/profile", response_model=User)
+async def update_profile(
+    data: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db)
+):
+    """Update user display name / username. Email and phone number are hard-locked."""
+    new_name = data.display_name.strip()
+    if not new_name or len(new_name) < 2:
+        raise HTTPException(status_code=400, detail="Name must be at least 2 characters long.")
+    
+    clean_username = new_name.replace(" ", "_").lower()
+    
+    # Check if username exists for another user
+    result = await session.execute(
+        select(UserModel).filter(UserModel.username == clean_username, UserModel.id != current_user.id)
+    )
+    if result.scalar_one_or_none():
+        clean_username = f"{clean_username}_{secrets.token_hex(3)}"
+
+    result = await session.execute(select(UserModel).filter_by(id=current_user.id))
+    user_db = result.scalar_one_or_none()
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found.")
+    
+    user_db.username = clean_username
+    await session.commit()
+    return user_db.to_domain()
+
+
+@router.post("/change-password")
+async def change_password(
+    data: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db)
+):
+    """Change current password. Requires current password verification."""
+    result = await session.execute(select(UserModel).filter_by(id=current_user.id))
+    user_db = result.scalar_one_or_none()
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found.")
+    
+    if not user_db.hashed_password or not verify_password(data.current_password, user_db.hashed_password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    
+    new_pw = data.new_password
+    if len(new_pw) < 8 or not any(c.isalpha() for c in new_pw) or not any(c.isdigit() for c in new_pw):
+        raise HTTPException(status_code=400, detail="New password must be at least 8 characters with at least one letter and one number.")
+    
+    user_db.hashed_password = get_password_hash(new_pw)
+    await session.commit()
+    return {"status": "success", "message": "Password changed successfully."}
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    data: ForgotPasswordRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db)
+):
+    """Send password reset email via Zoho Mail SMTP."""
+    email = data.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Invalid email address.")
+    
+    result = await session.execute(select(UserModel).filter_by(email=email))
+    user_db = result.scalar_one_or_none()
+    
+    if user_db:
+        try:
+            from app.services.email_service import send_password_reset_email, generate_email_token
+            token = generate_email_token()
+            
+            # Clean up old reset tokens for this user
+            existing = await session.execute(
+                select(VerificationSessionModel).filter(
+                    VerificationSessionModel.user_id == user_db.id,
+                    VerificationSessionModel.session_id.like("RESET-%")
+                )
+            )
+            for old in existing.scalars().all():
+                await session.delete(old)
+            
+            reset_session = VerificationSessionModel(
+                id=_new_id(),
+                session_id=f"RESET-{token[:14]}",
+                user_id=user_db.id,
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+            )
+            session.add(reset_session)
+            await session.commit()
+            
+            base_url = str(request.base_url).rstrip("/")
+            await send_password_reset_email(email, token, base_url)
+        except Exception as e:
+            logger.warning(f"[Auth] Forgot password email send failed: {e}")
+            
+    return {"status": "success", "message": "If an account exists for this email, a password reset link has been sent."}
+
+
+@router.post("/reset-password")
+async def reset_password_confirm(
+    data: ResetPasswordConfirmRequest,
+    session: AsyncSession = Depends(get_db)
+):
+    """Confirm password reset using email token link."""
+    prefix = f"RESET-{data.token[:14]}"
+    result = await session.execute(select(VerificationSessionModel).filter_by(session_id=prefix))
+    vs = result.scalar_one_or_none()
+    
+    if not vs:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
+    
+    expires_at = vs.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        
+    if expires_at < datetime.now(timezone.utc):
+        await session.delete(vs)
+        await session.commit()
+        raise HTTPException(status_code=400, detail="Password reset token has expired.")
+    
+    new_pw = data.new_password
+    if len(new_pw) < 8 or not any(c.isalpha() for c in new_pw) or not any(c.isdigit() for c in new_pw):
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters with at least one letter and one number.")
+    
+    result = await session.execute(select(UserModel).filter_by(id=vs.user_id))
+    user_db = result.scalar_one_or_none()
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User not found.")
+    
+    user_db.hashed_password = get_password_hash(new_pw)
+    await session.delete(vs)
+    await session.commit()
+    
+    return {"status": "success", "message": "Password reset successfully. You can now log in with your new password."}

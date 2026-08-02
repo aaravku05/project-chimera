@@ -6,6 +6,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthView } from './components/AuthView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PhoneVerification } from './components/PhoneVerification';
+import { ResetPasswordView } from './components/ResetPasswordView';
 const ProtectedRoute = ({ children, requireAdmin = false }: { children: React.ReactNode, requireAdmin?: boolean }) => {
   const { user, token, isLoading } = useAuth();
   const location = useLocation();
@@ -46,6 +47,7 @@ function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<AuthWrapper />} />
+              <Route path="/reset-password" element={<ResetPasswordView />} />
               <Route path="/verify-phone" element={
                 <ProtectedRoute>
                   <PhoneVerification />
