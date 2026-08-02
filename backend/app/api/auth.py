@@ -18,7 +18,7 @@ from app.models.domain import (
     UserRole, UserStatus, WorkspaceRole
 )
 from app.api.auth_utils import (
-    verify_password, get_password_hash, create_access_token, get_current_user
+    verify_password, get_password_hash, create_access_token, get_current_user, get_current_approved_user
 )
 
 logger = logging.getLogger(__name__)
