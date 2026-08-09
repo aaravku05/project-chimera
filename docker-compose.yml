@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: chimera-backend
+    restart: always
+    environment:
+      - CHIMERA_DATABASE_URL=sqlite+aiosqlite:////app/data/chimera.db
+      - CHIMERA_WHATSAPP_SIDECAR_URL=http://whatsapp-sidecar:3001
+      - CHIMERA_GOOGLE_API_KEY=${CHIMERA_GOOGLE_API_KEY}
+      - CHIMERA_JWT_SECRET_KEY=${CHIMERA_JWT_SECRET_KEY}
+      - CHIMERA_ZOHO_SMTP_USER=${CHIMERA_ZOHO_SMTP_USER}
+      - CHIMERA_ZOHO_SMTP_PASSWORD=${CHIMERA_ZOHO_SMTP_PASSWORD}
+      - CHIMERA_WHATSAPP_BOT_NUMBER=${CHIMERA_WHATSAPP_BOT_NUMBER}
+    volumes:
+      - chimera-db-data:/app/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  whatsapp-sidecar:
+    build:
+      context: .
+      dockerfile: backend/whatsapp-sidecar/Dockerfile
+    container_name: chimera-whatsapp-sidecar
+    restart: always
+    environment:
+      - SIDECAR_PORT=3001
+      - CHIMERA_BACKEND_URL=http://backend:8000
+    volumes:
+      - whatsapp-auth-data:/app/auth_info
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: chimera-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+      - whatsapp-sidecar
+
+volumes:
+  chimera-db-data:
+  whatsapp-auth-data:
