@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { 
-  X, User as UserIcon, Lock, Mail, Hash, ShieldCheck, Key, Save, 
-  CheckCircle2, AlertCircle, Download, Trash2, ShieldAlert, FileText 
+import {
+  X, User as UserIcon, Lock, Mail, Hash, ShieldCheck, Key, Save,
+  CheckCircle2, AlertCircle, Download, Trash2, ShieldAlert, FileText
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -180,10 +180,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in">
-      <div className="glass-card-heavy rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-white/20 dark:border-zinc-800/80">
+      <div className="glass-card-heavy rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-white/20 dark:border-zinc-800/80">
         
         {/* Modal Header */}
-        <div className="flex items-center justify-between p-6 border-b border-zinc-200/50 dark:border-zinc-800/60 bg-white/40 dark:bg-zinc-900/40">
+        <div className="flex items-center justify-between p-6 border-b border-zinc-200/50 dark:border-zinc-800/60 bg-white/40 dark:bg-zinc-900/40 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
               <UserIcon className="w-5 h-5" />
@@ -206,44 +206,41 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
         </div>
 
         {/* Modal Tabs */}
-        <div className="flex border-b border-zinc-200/50 dark:border-zinc-800/60 bg-zinc-100/50 dark:bg-zinc-950/50 p-1.5">
+        <div className="flex border-b border-zinc-200/50 dark:border-zinc-800/60 bg-zinc-100/50 dark:bg-zinc-950/50 p-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('profile')}
-            className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'profile'
+            className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${activeTab === 'profile'
                 ? 'bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-            }`}
+              }`}
           >
             <UserIcon className="w-3.5 h-3.5" /> Details
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('password')}
-            className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'password'
+            className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${activeTab === 'password'
                 ? 'bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-            }`}
+              }`}
           >
             <Key className="w-3.5 h-3.5" /> Password
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('privacy')}
-            className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'privacy'
+            className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${activeTab === 'privacy'
                 ? 'bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-            }`}
+              }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" /> Privacy & Data
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-6">
+        {/* Modal Body (Scrollable Container) */}
+        <div className="p-6 overflow-y-auto flex-1 custom-scrollbar">
           {activeTab === 'profile' && (
             /* PROFILE DETAILS TAB */
             <form onSubmit={handleUpdateProfile} className="space-y-4">
@@ -423,7 +420,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
           {activeTab === 'privacy' && (
             /* PRIVACY & COMPLIANCE TAB (GDPR Article 17 & 20) */
             <div className="space-y-5 animate-in fade-in">
-              
+
               {/* Data Export (GDPR Article 20) */}
               <div className="p-4 rounded-2xl bg-white/60 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
                 <div className="flex items-center justify-between">
