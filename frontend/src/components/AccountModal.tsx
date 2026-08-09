@@ -32,11 +32,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
-  const backendUrl = import.meta.env.VITE_API_URL || (
-    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-      ? 'http://127.0.0.1:8000'
-      : ''
-  );
+  const backendUrl = import.meta.env.VITE_API_URL || '';
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,9 +127,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
         toast.success('Account data exported successfully!');
+      } else if (res.status === 401) {
+        toast.error('Session expired. Please log in again to export data.');
       } else {
         const errData = await res.json().catch(() => ({}));
-        toast.error(errData.detail || 'Failed to export data (Server error).');
+        toast.error(errData.detail || `Failed to export data (HTTP ${res.status}).`);
       }
     } catch (err) {
       console.error('Export error:', err);
