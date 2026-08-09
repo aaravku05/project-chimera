@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # ── Database ───────────────────────────────────────────────────────
     # Local dev: sqlite+aiosqlite:///./chimera.db
-    # Supabase:  postgresql+asyncpg://user:pass@host:port/db
+    # Docker VPS Production: postgresql+asyncpg://user:pass@postgres:5432/db
     database_url: str = Field(
         default="sqlite+aiosqlite:///./chimera.db",
         description="Database connection string (SQLite or PostgreSQL).",

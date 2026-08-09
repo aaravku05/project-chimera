@@ -18,18 +18,18 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     sqlite3 \
+    postgresql-client \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /install /usr/local
 COPY backend/app ./app
 
-# Create directory for persistent SQLite database volume
+# Create directory for persistent database / local data
 RUN mkdir -p /app/data
 
 EXPOSE 8000
 
 ENV PYTHONUNBUFFERED=1
-ENV CHIMERA_DATABASE_URL=sqlite+aiosqlite:////app/data/chimera.db
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
