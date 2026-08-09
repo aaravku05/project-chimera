@@ -138,6 +138,12 @@ export function useCognitionStream() {
                   if (parsed.mode_resolved) setResolvedMode(parsed.mode_resolved as 'technical' | 'creative');
                   // Immediately flush any text when phase changes
                   flushBuffer();
+                } else if (parsed.type === 'error' && parsed.text) {
+                  // BUG-8 FIX: Handle error events from backend distinctly
+                  flushBuffer();
+                  pendingBufferRef.current += parsed.text;
+                  flushBuffer();
+                  setPhase('ERROR');
                 } else if (parsed.type === 'chunk' && parsed.text) {
                   pendingBufferRef.current += parsed.text;
                   

@@ -26,6 +26,8 @@ const PORT = process.env.SIDECAR_PORT || 3001;
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 const BACKEND_URL =
   process.env.CHIMERA_BACKEND_URL || "http://localhost:8000";
+const SIDECAR_SECRET =
+  process.env.CHIMERA_SIDECAR_SHARED_SECRET || "";
 
 // ── Express App ────────────────────────────────────────────────────────
 const app = express();
@@ -178,7 +180,8 @@ const io = new Server(server, {
   pingInterval: 10000,
   pingTimeout: 5000,
   cors: {
-    origin: "*",
+    // QA-4 FIX: Restrict CORS to configured frontend URL instead of wildcard
+    origin: [FRONTEND_URL, "http://localhost:5173", "http://127.0.0.1:5173"],
     methods: ["GET", "POST"],
     credentials: true,
   },

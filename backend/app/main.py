@@ -104,14 +104,26 @@ if settings.frontend_url:
     if clean_frontend not in allowed_origins:
         allowed_origins.append(clean_frontend)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins if not settings.debug else ["*"],
-    allow_origin_regex=r"https?://.*\.ngrok-free\.app",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# SEC-3 FIX: Never use allow_origins=["*"] with allow_credentials=True.
+# In debug mode, add common dev origins instead of wildcard.
+if settings.debug:
+    for port in [3000, 3001, 5174, 8080]:
+        for host in ["http://localhost", "http://127.0.0.1"]:
+            origin = f"{host}:{port}"
+            if origin not in allowed_origins:
+                allowed_origins.append(origin)
+
+# Only allow ngrok regex in debug mode
+cors_kwargs = {
+    "allow_origins": allowed_origins,
+    "allow_credentials": True,
+    "allow_methods": ["*"],
+    "allow_headers": ["*"],
+}
+if settings.debug:
+    cors_kwargs["allow_origin_regex"] = r"https?://.*\.ngrok-free\.app"
+
+app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 
 # ── Health Check ──────────────────────────────────────────────────────
@@ -150,7 +162,8 @@ async def auto_name_session(session_id: str, prompt: str, engine):
                 chat.title = title[:100]
                 await db.commit()
     except Exception as e:
-        logger.warning(f"Auto-name failed: {e}")
+        # BUG-4 FIX: Log at ERROR for non-transient failures to aid debugging
+        logger.error(f"Auto-name failed for session {session_id}: {e}")
 
 # ── Endpoints ─────────────────────────────────────────────────────────
 
@@ -225,11 +238,15 @@ async def cognition_stream(
 
                 yield f"data: {json.dumps(payload)}\n\n"
                 
-            # Stream completed successfully, save AI response
+            # BUG-3 FIX: Create a dedicated DB session for the final commit,
+            # because the FastAPI Depends(get_db) session is closed after the
+            # endpoint function returns, and StreamingResponse runs after that.
             if final_synthesis:
-                ai_msg = ChatMessageModel(id=_new_id(), session_id=req.session_id, role="assistant", content=final_synthesis)
-                session.add(ai_msg)
-                await session.commit()
+                from app.db.database import async_session_factory
+                async with async_session_factory() as save_session:
+                    ai_msg = ChatMessageModel(id=_new_id(), session_id=req.session_id, role="assistant", content=final_synthesis)
+                    save_session.add(ai_msg)
+                    await save_session.commit()
                 
         except asyncio.CancelledError:
             pass
@@ -240,7 +257,7 @@ async def cognition_stream(
                 error_msg = str(e)
             else:
                 error_msg = "An error occurred while processing your request. Please try again."
-            yield f"data: {json.dumps({'type': 'chunk', 'text': f'⚠️ {error_msg}'})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'text': f'⚠️ {error_msg}'})}\n\n"
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
 

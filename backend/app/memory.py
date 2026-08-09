@@ -22,6 +22,7 @@ from app.models.domain import (
     WorkspaceRole, Workspace, WorkspaceMember, ChatSession, ChatMessage,
     VerificationSession,
 )
+from app.config import settings
 
 Base = declarative_base()
 
@@ -69,7 +70,7 @@ class UserModel(Base):
             plan_tier=self.plan_tier or "free",
             custom_rate_limits=self.custom_rate_limits,
             rate_limit_rpm=self.rate_limit_rpm if self.rate_limit_rpm is not None else 2,
-            rate_limit_rpd=self.rate_limit_rpd if self.rate_limit_rpd is not None else 50,
+            rate_limit_rpd=self.rate_limit_rpd if self.rate_limit_rpd is not None else settings.TIER_LIMITS["free"]["rpd"],
             created_at=self.created_at or now,
             updated_at=self.updated_at or self.created_at or now,
         )
@@ -80,7 +81,7 @@ class VerificationSessionModel(Base):
     __tablename__ = "verification_sessions"
 
     id = Column(String(32), primary_key=True)
-    session_id = Column(String(20), unique=True, nullable=False, index=True)  # "VERIFY-XXXXXX"
+    session_id = Column(String(64), unique=True, nullable=False, index=True)  # Full token (EMAIL-xxx, VERIFY-xxx, RESET-xxx)
     user_id = Column(String(32), ForeignKey("users.id"), nullable=False, index=True)
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
@@ -312,6 +313,7 @@ class DivergentMemoryEngine:
             # ── Associative Leap ──
             # Pick a random edge connected to the core concept (a 1-hop random walk).
             stmt = select(EdgeModel).where(
+                EdgeModel.workspace_id == workspace_id,
                 (EdgeModel.source_id == core_concept_id) | 
                 (EdgeModel.target_id == core_concept_id)
             ).order_by(func.random()).limit(1)

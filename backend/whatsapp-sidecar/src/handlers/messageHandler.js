@@ -76,6 +76,7 @@ function extractMessageText(msg) {
  */
 async function handleIncomingMessage(msg, sock) {
   const backendUrl = process.env.CHIMERA_BACKEND_URL || "http://localhost:8000";
+  const sidecarSecret = process.env.CHIMERA_SIDECAR_SHARED_SECRET || "";
   const text = extractMessageText(msg).trim();
   const senderJid = msg.key.remoteJid;
   const senderPhone = extractPhoneNumber(msg);
@@ -92,7 +93,9 @@ async function handleIncomingMessage(msg, sock) {
   try {
     // Step 1: Validate the session with FastAPI
     const validateUrl = `${backendUrl}/api/auth/qr-session/validate?sessionId=${encodeURIComponent(sessionId)}`;
-    const validateRes = await fetch(validateUrl);
+    const validateRes = await fetch(validateUrl, {
+      headers: { "X-Sidecar-Secret": sidecarSecret },
+    });
 
     if (!validateRes.ok) {
       const status = validateRes.status;
@@ -129,7 +132,10 @@ async function handleIncomingMessage(msg, sock) {
       `${backendUrl}/api/auth/qr-session/complete`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Sidecar-Secret": sidecarSecret,
+        },
         body: JSON.stringify({
           session_id: sessionId,
           phone_number: senderPhone,

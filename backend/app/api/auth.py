@@ -1,5 +1,8 @@
+import html
 import secrets
 import logging
+import time
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
@@ -22,6 +25,31 @@ from app.api.auth_utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+# ── SEC-6: Simple in-memory rate limiter for auth endpoints ────────────
+_auth_rate_limits: dict[str, list[float]] = defaultdict(list)
+_AUTH_RATE_WINDOW = 60  # seconds
+_AUTH_RATE_MAX = 10  # max attempts per window per IP
+
+def _check_auth_rate_limit(request: Request):
+    """Lightweight IP-based rate limiter for auth endpoints to prevent brute-force."""
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    # Prune old entries
+    _auth_rate_limits[client_ip] = [t for t in _auth_rate_limits[client_ip] if now - t < _AUTH_RATE_WINDOW]
+    if len(_auth_rate_limits[client_ip]) >= _AUTH_RATE_MAX:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many authentication attempts. Please wait a minute before trying again."
+        )
+    _auth_rate_limits[client_ip].append(now)
+
+
+def _verify_sidecar_secret(request: Request):
+    """SEC-2: Verify that internal sidecar-to-backend calls include the shared secret."""
+    secret = request.headers.get("X-Sidecar-Secret", "")
+    if not secret or secret != settings.sidecar_shared_secret:
+        raise HTTPException(status_code=403, detail="Invalid or missing sidecar secret.")
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -59,6 +87,9 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordConfirmRequest(BaseModel):
     token: str
     new_password: str
+
+class DeleteAccountRequest(BaseModel):
+    confirm_password: Optional[str] = None
 
 
 from fastapi.responses import HTMLResponse
@@ -128,8 +159,9 @@ def _build_token_response(user_model: UserModel) -> dict:
 # ── Existing: Username/Password Registration ──────────────────────────
 
 @router.post("/register")
-async def register(user_data: UserCreate, session: AsyncSession = Depends(get_db)):
+async def register(user_data: UserCreate, request: Request, session: AsyncSession = Depends(get_db)):
     """Register with username + password. Returns JWT token for auto-login."""
+    _check_auth_rate_limit(request)
     result = await session.execute(select(UserModel).filter_by(username=user_data.username))
     existing = result.scalar_one_or_none()
     if existing:
@@ -154,6 +186,7 @@ async def register_email(
     session: AsyncSession = Depends(get_db)
 ):
     """Register with email + password. Sends verification email. Returns JWT token for auto-login."""
+    _check_auth_rate_limit(request)
     # Check if email already exists
     result = await session.execute(select(UserModel).filter_by(email=user_data.email))
     if result.scalar_one_or_none():
@@ -186,9 +219,10 @@ async def register_email(
         token = generate_email_token()
         
         # Store email verification token as a verification session with EMAIL- prefix
+        # BUG-1 FIX: Use full token to prevent truncation collisions
         email_session = VerificationSessionModel(
             id=_new_id(),
-            session_id=f"EMAIL-{token[:14]}",  # Truncate to fit VARCHAR(20)
+            session_id=f"EMAIL-{token}",
             user_id=new_user.id,
             expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
         )
@@ -207,8 +241,9 @@ async def register_email(
 # ── Existing: Username/Password Login ──────────────────────────────────
 
 @router.post("/login")
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), session: AsyncSession = Depends(get_db)):
+async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), session: AsyncSession = Depends(get_db)):
     """Login with username + password. Also supports email as the username field."""
+    _check_auth_rate_limit(request)
     # Try username first, then email
     result = await session.execute(select(UserModel).filter_by(username=form_data.username))
     user = result.scalar_one_or_none()
@@ -294,7 +329,8 @@ async def google_sign_in(data: GoogleSignInRequest, session: AsyncSession = Depe
 @router.get("/verify-email", response_class=HTMLResponse)
 async def verify_email(token: str, session: AsyncSession = Depends(get_db)):
     """Verify email address via token link. Returns a user-friendly HTML page."""
-    frontend_url = settings.frontend_url or "http://localhost:5173"
+    # SEC-4: HTML-escape all dynamic values to prevent XSS
+    frontend_url = html.escape(settings.frontend_url or "http://localhost:5173")
     
     def html_response(title: str, heading: str, message: str, is_success: bool = True):
         color = "#10b981" if is_success else "#ef4444"
@@ -331,7 +367,8 @@ async def verify_email(token: str, session: AsyncSession = Depends(get_db)):
         """)
 
     try:
-        prefix = f"EMAIL-{token[:14]}"
+        # BUG-1 FIX: Use full token (no truncation)
+        prefix = f"EMAIL-{token}"
         result = await session.execute(
             select(VerificationSessionModel).filter_by(session_id=prefix)
         )
@@ -444,9 +481,11 @@ async def create_qr_session(
 @router.get("/qr-session/validate")
 async def validate_qr_session(
     sessionId: str,
+    request: Request,
     session: AsyncSession = Depends(get_db)
 ):
     """Internal endpoint: validate a QR session code. Called by WhatsApp sidecar."""
+    _verify_sidecar_secret(request)
     result = await session.execute(
         select(VerificationSessionModel).filter_by(session_id=sessionId)
     )
@@ -472,12 +511,14 @@ async def validate_qr_session(
 @router.post("/qr-session/complete")
 async def complete_qr_session(
     data: QRCompleteRequest,
+    request: Request,
     session: AsyncSession = Depends(get_db)
 ):
     """
     Internal endpoint: complete phone verification.
     Called by WhatsApp sidecar after receiving VERIFY- message.
     """
+    _verify_sidecar_secret(request)
     # Find the verification session
     result = await session.execute(
         select(VerificationSessionModel).filter_by(session_id=data.session_id)
@@ -602,6 +643,7 @@ async def forgot_password(
     session: AsyncSession = Depends(get_db)
 ):
     """Send password reset email via Zoho Mail SMTP."""
+    _check_auth_rate_limit(request)
     email = data.email.strip().lower()
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Invalid email address.")
@@ -624,9 +666,10 @@ async def forgot_password(
             for old in existing.scalars().all():
                 await session.delete(old)
             
+            # BUG-2 FIX: Use full token (no truncation)
             reset_session = VerificationSessionModel(
                 id=_new_id(),
-                session_id=f"RESET-{token[:14]}",
+                session_id=f"RESET-{token}",
                 user_id=user_db.id,
                 expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
             )
@@ -644,10 +687,13 @@ async def forgot_password(
 @router.post("/reset-password")
 async def reset_password_confirm(
     data: ResetPasswordConfirmRequest,
+    request: Request,
     session: AsyncSession = Depends(get_db)
 ):
     """Confirm password reset using email token link."""
-    prefix = f"RESET-{data.token[:14]}"
+    _check_auth_rate_limit(request)
+    # BUG-2 FIX: Use full token (no truncation)
+    prefix = f"RESET-{data.token}"
     result = await session.execute(select(VerificationSessionModel).filter_by(session_id=prefix))
     vs = result.scalar_one_or_none()
     
@@ -677,3 +723,140 @@ async def reset_password_confirm(
     await session.commit()
     
     return {"status": "success", "message": "Password reset successfully. You can now log in with your new password."}
+
+
+# ── Compliance & Privacy (GDPR Article 17 & 20) ───────────────────────
+
+@router.delete("/profile")
+async def delete_user_account(
+    data: Optional[DeleteAccountRequest] = None,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db)
+):
+    """
+    Self-service account deletion (GDPR Article 17 - Right to be Forgotten).
+    Permanently erases user account, workspaces, chat history, and memory graph nodes.
+    """
+    from sqlalchemy import delete as sa_delete
+    from app.memory import (
+        ChatSessionModel, ChatMessageModel, NodeModel, EdgeModel,
+        RateLimitRequestModel
+    )
+
+    result = await session.execute(select(UserModel).filter_by(id=current_user.id))
+    user_db = result.scalar_one_or_none()
+    if not user_db:
+        raise HTTPException(status_code=404, detail="User account not found.")
+
+    # Require password confirmation if account has a password
+    if user_db.hashed_password:
+        confirm_pw = data.confirm_password if data else None
+        if not confirm_pw or not verify_password(confirm_pw, user_db.hashed_password):
+            raise HTTPException(
+                status_code=400,
+                detail="Incorrect password. Please enter your password to confirm account deletion."
+            )
+
+    user_id = current_user.id
+
+    # 1. Clean up verification sessions and rate limits for this user
+    await session.execute(sa_delete(VerificationSessionModel).where(VerificationSessionModel.user_id == user_id))
+    await session.execute(sa_delete(RateLimitRequestModel).where(RateLimitRequestModel.user_id == user_id))
+
+    # 2. Clean up chat sessions and messages created by this user
+    all_sess_ids_stmt = select(ChatSessionModel.id).where(ChatSessionModel.user_id == user_id)
+    all_sess_ids = [row[0] for row in (await session.execute(all_sess_ids_stmt)).all()]
+    if all_sess_ids:
+        await session.execute(sa_delete(ChatMessageModel).where(ChatMessageModel.session_id.in_(all_sess_ids)))
+        await session.execute(sa_delete(ChatSessionModel).where(ChatSessionModel.id.in_(all_sess_ids)))
+
+    # 3. Clean up workspaces owned by this user
+    owned_ws_stmt = select(WorkspaceModel.id).where(WorkspaceModel.owner_id == user_id)
+    owned_ws_ids = [row[0] for row in (await session.execute(owned_ws_stmt)).all()]
+
+    for ws_id in owned_ws_ids:
+        sess_ids_stmt = select(ChatSessionModel.id).where(ChatSessionModel.workspace_id == ws_id)
+        sess_ids = [row[0] for row in (await session.execute(sess_ids_stmt)).all()]
+        if sess_ids:
+            await session.execute(sa_delete(ChatMessageModel).where(ChatMessageModel.session_id.in_(sess_ids)))
+            await session.execute(sa_delete(ChatSessionModel).where(ChatSessionModel.id.in_(sess_ids)))
+
+        await session.execute(sa_delete(EdgeModel).where(EdgeModel.workspace_id == ws_id))
+        await session.execute(sa_delete(NodeModel).where(NodeModel.workspace_id == ws_id))
+        await session.execute(sa_delete(WorkspaceMemberModel).where(WorkspaceMemberModel.workspace_id == ws_id))
+
+    if owned_ws_ids:
+        await session.execute(sa_delete(WorkspaceModel).where(WorkspaceModel.owner_id == user_id))
+
+    # 4. Remove user from workspace memberships where they are non-owner
+    await session.execute(sa_delete(WorkspaceMemberModel).where(WorkspaceMemberModel.user_id == user_id))
+
+    # 5. Delete the user
+    await session.execute(sa_delete(UserModel).where(UserModel.id == user_id))
+    await session.commit()
+
+    return {
+        "status": "success",
+        "message": "Your account and all associated personal data have been permanently erased."
+    }
+
+
+@router.get("/export-data")
+async def export_user_data(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db)
+):
+    """
+    Self-service data export (GDPR Article 20 - Right to Data Portability).
+    Generates a structured JSON archive of user profile, workspaces, chat history, and memory graph.
+    """
+    user_id = current_user.id
+
+    # 1. Profile Data
+    profile_data = current_user.model_dump(mode="json")
+    profile_data.pop("hashed_password", None)
+
+    # 2. Workspaces
+    ws_result = await session.execute(
+        select(WorkspaceModel).where(
+            WorkspaceModel.id.in_(
+                select(WorkspaceMemberModel.workspace_id).where(WorkspaceMemberModel.user_id == user_id)
+            )
+        )
+    )
+    workspaces = [{"id": ws.id, "name": ws.name, "owner_id": ws.owner_id, "created_at": ws.created_at.isoformat() if ws.created_at else None} for ws in ws_result.scalars().all()]
+
+    # 3. Chat Sessions & Messages
+    sess_result = await session.execute(
+        select(ChatSessionModel).where(ChatSessionModel.user_id == user_id)
+    )
+    sessions = sess_result.scalars().all()
+    
+    chat_export = []
+    for s in sessions:
+        msgs_result = await session.execute(
+            select(ChatMessageModel).where(ChatMessageModel.session_id == s.id)
+        )
+        msgs = msgs_result.scalars().all()
+        chat_export.append({
+            "session_id": s.id,
+            "title": s.title,
+            "workspace_id": s.workspace_id,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "messages": [
+                {
+                    "id": m.id,
+                    "role": m.role,
+                    "content": m.content,
+                    "created_at": m.created_at.isoformat() if m.created_at else None
+                }
+                for m in msgs
+            ]
+        })
+
+    return {
+        "export_date": datetime.now(timezone.utc).isoformat(),
+        "user_profile": profile_data,
+        "workspaces": workspaces,
+        "chat_sessions": chat_export
+    }

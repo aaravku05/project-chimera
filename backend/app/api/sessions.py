@@ -25,6 +25,7 @@ async def create_session(workspace_id: str, data: SessionCreate, current_user: U
     if not member:
         raise HTTPException(status_code=403, detail="Not a member of this workspace")
     
+    # BUG-10 FIX: Always use the path parameter workspace_id, not the body field
     chat = ChatSessionModel(id=_new_id(), workspace_id=workspace_id, user_id=current_user.id, title=data.title)
     session.add(chat)
     await session.commit()

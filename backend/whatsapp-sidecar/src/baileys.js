@@ -102,6 +102,14 @@ async function initWhatsApp(onMessage) {
       } else {
         // Exponential backoff reconnect
         reconnectAttempts++;
+        
+        // QA-5 FIX: Enforce max reconnect attempts
+        if (reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
+          console.error(`[Baileys] Max reconnect attempts (${MAX_RECONNECT_ATTEMPTS}) exceeded. Giving up. Restart the sidecar manually.`);
+          connectionStatus = "failed";
+          return;
+        }
+        
         const delayMs = Math.min(3000 * Math.pow(1.5, reconnectAttempts - 1), 30000);
         console.log(`[Baileys] Reconnecting in ${(delayMs / 1000).toFixed(1)}s (Attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`);
         

@@ -152,10 +152,13 @@ class ChimeraOrchestrator:
 
             engine = DivergentMemoryEngine(self.db_session)
             leaps = []
+            seen_ids: set[str] = set()
             for _ in range(3):
                 leap = await engine.get_associative_leaps(core_concept_id, self.workspace_id, distraction_probability=0.5)
-                if leap and leap not in leaps:
+                # BUG-7 FIX: Deduplicate by node ID, not object identity
+                if leap and leap.id not in seen_ids:
                     leaps.append(leap)
+                    seen_ids.add(leap.id)
             return leaps
         except Exception as e:
             logger.warning(f"[Chimera Memory] Failed to fetch leaps (non-fatal): {e}")

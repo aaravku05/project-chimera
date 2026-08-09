@@ -113,6 +113,11 @@ class Settings(BaseSettings):
         default="http://localhost:3001",
         description="URL of the Node.js WhatsApp sidecar service.",
     )
+    sidecar_shared_secret: str = Field(
+        default_factory=lambda: secrets.token_hex(32),
+        description="Shared secret for authenticating internal sidecar-to-backend API calls. "
+                    "Set CHIMERA_SIDECAR_SHARED_SECRET in both backend .env and sidecar .env.",
+    )
 
     # ── Paths ──────────────────────────────────────────────────────────
     project_root: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent)

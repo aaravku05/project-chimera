@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import update
@@ -65,6 +65,14 @@ class PhoneOverrideRequest(BaseModel):
     is_phone_verified: bool = True
     status: str = "ACTIVE"
 
+    @field_validator('status')
+    @classmethod
+    def validate_status(cls, v: str) -> str:
+        valid = {"PENDING_PHONE_VERIFICATION", "ACTIVE", "SUSPENDED"}
+        if v not in valid:
+            raise ValueError(f"Status must be one of: {', '.join(sorted(valid))}")
+        return v
+
 
 @router.post("/users/{user_id}/verify-phone-override")
 async def override_user_phone(
@@ -126,8 +134,11 @@ async def delete_user(
         raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
     
     # 0. Delete any verification sessions associated with this user
-    from app.memory import VerificationSessionModel
+    from app.memory import VerificationSessionModel, RateLimitRequestModel
     await session.execute(sa_delete(VerificationSessionModel).where(VerificationSessionModel.user_id == user_id))
+    
+    # QA-1 FIX: Delete rate limit records for this user (prevents orphan rows)
+    await session.execute(sa_delete(RateLimitRequestModel).where(RateLimitRequestModel.user_id == user_id))
 
     # 1. Clean up all sessions and messages created by this user across any workspace
     all_sess_ids_stmt = select(ChatSessionModel.id).where(ChatSessionModel.user_id == user_id)

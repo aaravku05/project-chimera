@@ -402,7 +402,7 @@ export const AuthView: React.FC = () => {
                 <p className="text-zinc-600 dark:text-zinc-400 text-xs font-semibold">
                   {isLogin ? "New to Chimera? " : "Already have an account? "}
                   <button
-                    onClick={() => { setIsLogin(!isLogin); setError(''); }}
+                    onClick={() => { setIsLogin(!isLogin); setError(''); setPassword(''); setConfirmPassword(''); setName(''); setEmail(''); setEmailOrUsername(''); }}
                     className="text-indigo-600 dark:text-indigo-400 hover:underline font-extrabold transition-colors ml-1 cursor-pointer"
                   >
                     {isLogin ? 'Sign up' : 'Log in instead'}
