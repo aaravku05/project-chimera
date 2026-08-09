@@ -398,7 +398,7 @@ export const AuthView: React.FC = () => {
                 </button>
               </form>
 
-              <div className="mt-6 pt-6 border-t border-zinc-200/50 dark:border-zinc-800/60 text-center">
+              <div className="mt-6 pt-6 border-t border-zinc-200/50 dark:border-zinc-800/60 text-center space-y-3">
                 <p className="text-zinc-600 dark:text-zinc-400 text-xs font-semibold">
                   {isLogin ? "New to Chimera? " : "Already have an account? "}
                   <button
@@ -407,6 +407,9 @@ export const AuthView: React.FC = () => {
                   >
                     {isLogin ? 'Sign up' : 'Log in instead'}
                   </button>
+                </p>
+                <p className="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium max-w-xs mx-auto leading-normal">
+                  ⚡ Beta Notice: Chimera uses Google Gemini API Free Tier. AI prompts may be processed by Google for model training per Google Terms.
                 </p>
               </div>
             </div>

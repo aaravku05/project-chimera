@@ -459,6 +459,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
                 </ul>
               </div>
 
+              {/* AI Model Processing Disclosure (Google Gemini Free Tier) */}
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+                <div className="flex items-center gap-2 font-extrabold text-xs text-amber-700 dark:text-amber-300">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-500" />
+                  <span>Google Gemini API (Free Tier) Model Notice</span>
+                </div>
+                <p className="text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed font-medium">
+                  Project Chimera uses the <strong>Google Gemini API (Free Tier)</strong> during public beta testing. Per Google’s API Terms of Service, data processed via the Free Tier may be logged and used by Google for model training and quality improvement. Avoid submitting sensitive PII or confidential secrets.
+                </p>
+              </div>
+
               {/* Danger Zone: Delete Account (GDPR Article 17) */}
               <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 space-y-3">
                 <div className="flex items-center gap-2 font-extrabold text-xs text-red-600 dark:text-red-400">
