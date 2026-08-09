@@ -32,7 +32,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
-  const backendUrl = import.meta.env.VITE_API_URL || '';
+  const backendUrl = import.meta.env.VITE_API_URL || (
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      ? 'http://127.0.0.1:8000'
+      : ''
+  );
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,18 +50,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
       const res = await fetch(`${backendUrl}/api/auth/profile`, {
         method: 'PUT',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ display_name: displayName.trim() }),
+        body: JSON.stringify({ display_name: displayName })
       });
 
       if (res.ok) {
         await refreshUser();
-        toast.success('Profile name updated successfully!');
+        toast.success('Profile updated successfully!');
       } else {
-        const data = await res.json();
-        toast.error(data.detail || 'Failed to update profile.');
+        toast.error('Failed to update profile.');
       }
     } catch {
       toast.error('Network connection error.');
@@ -70,20 +73,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
     e.preventDefault();
     setPasswordError('');
 
-    if (!currentPassword) {
-      setPasswordError('Please enter your current password.');
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters.');
       return;
     }
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters long.');
-      return;
-    }
-    if (!/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
-      setPasswordError('New password must contain at least one letter and one number.');
-      return;
-    }
+
     if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match.');
+      setPasswordError('Passwords do not match.');
       return;
     }
 
@@ -92,13 +88,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
       const res = await fetch(`${backendUrl}/api/auth/change-password`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
           current_password: currentPassword,
-          new_password: newPassword,
-        }),
+          new_password: newPassword
+        })
       });
 
       if (res.ok) {
@@ -136,10 +132,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
         document.body.removeChild(a);
         toast.success('Account data exported successfully!');
       } else {
-        toast.error('Failed to export data.');
+        const errData = await res.json().catch(() => ({}));
+        toast.error(errData.detail || 'Failed to export data (Server error).');
       }
-    } catch {
-      toast.error('Network error exporting data.');
+    } catch (err) {
+      console.error('Export error:', err);
+      toast.error('Network connection error during export.');
     } finally {
       setIsExporting(false);
     }
