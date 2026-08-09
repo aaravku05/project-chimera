@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy import delete as sa_delete
 
 from datetime import datetime, timedelta, timezone
 from pydantic import BaseModel
@@ -15,7 +16,10 @@ from typing import Optional
 
 from app.config import settings
 from app.db.database import get_db
-from app.memory import UserModel, WorkspaceModel, WorkspaceMemberModel, VerificationSessionModel
+from app.memory import (
+    UserModel, WorkspaceModel, WorkspaceMemberModel, VerificationSessionModel,
+    ChatSessionModel, ChatMessageModel, RateLimitRequestModel, NodeModel, EdgeModel
+)
 from app.models.domain import (
     UserCreate, UserCreateEmail, User, _new_id,
     UserRole, UserStatus, WorkspaceRole
