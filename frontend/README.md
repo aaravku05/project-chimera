@@ -1,32 +1,40 @@
-# React + TypeScript + Vite
+# Chimera Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This is the web-based user interface for Project Chimera, built using modern web technologies to deliver a fast, responsive, and aesthetically premium user experience.
 
-Currently, two official plugins are available:
+## Tech Stack
+- **Framework:** React 18
+- **Build Tool:** Vite
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS (with glassmorphism & dynamic animations)
+- **Routing:** React Router v6
+- **Icons:** Lucide React
+- **State Management:** React Context API
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Local Setup
 
-## React Compiler
+### Requirements
+- Node.js 20+
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+### Installation
+```bash
+npm install
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+### Running the Development Server
+```bash
+npm run dev
+```
+The application will be available at `http://localhost:5173`. 
+API requests to `/api` are automatically proxied to the backend running at `http://127.0.0.1:8000`.
+
+### Production Build
+```bash
+npm run build
+```
+This generates static assets into the `dist/` folder, which can be served by Nginx or any static hosting provider.
+
+## UI / UX Philosophy
+- **Rich Aesthetics:** Adheres strictly to modern web design principles (vibrant colors, dark modes, glassmorphism).
+- **Dynamic Feedback:** Subtle micro-animations improve interactivity and engagement without slowing down navigation.
+- **Responsive Layout:** Automatically scales and adapts to desktop, tablet, and mobile breakpoints.

@@ -1,40 +1,67 @@
 # Project Chimera — AI Cognition OS
 
-Chimera isn't just another AI wrapper. It is an advanced, deterministic **multi-agent orchestration engine**. 
+Chimera is an advanced, deterministic **multi-agent orchestration engine**. Unlike standard single-prompt LLM wrappers, Chimera implements a multi-stage cognitive pipeline that interrogates, structures, and refines outputs across multiple distinct agent personas before returning a final response. It prioritizes precision, architectural correctness, and robust reasoning over raw speed.
 
-Standard AI gives you 1 API call of thought. Chimera spends up to **13 distinct API calls** thinking about your problem, arguing with itself, and rewriting its architecture before it types a single word to the user. It is slower, it is computationally heavy, and the results are bulletproof.
+## Cognitive Architecture
 
-## The 6-Agent Cognitive State Machine
-Instead of a single prompt, your input triggers a rigorous loop:
+The system utilizes a 6-stage Cognitive State Machine for prompt processing:
 
-1. **The Classifier:** Determines if the prompt is trivial or requires the heavy compute engine.
-2. **The Principal (Meta-Reasoning):** Interrogates the premise to prevent XY problems and extracts the *true* objective.
-3. **The Divergent (ADHD Mode):** Explores wild tangential connections and creative associative leaps pulled from the vectorized Memory Graph.
-4. **The Architect (Engineer):** Distills chaotic creativity into a pragmatic, structured system blueprint.
-5. **The Red Team (Contrarian):** Ruthlessly attacks the engineering plan for real-world bottlenecks, security flaws, and edge cases. *(If it finds a FATAL flaw, it forces the previous 3 agents to loop and try again).*
-6. **The Executive (Synthesizer):** A CTO-level node that merges all perspectives, resolves conflicts, and outputs the final, vetted directive.
-* *(Background)* **The Memory Extractor:** Parses the final response and injects the learned concepts back into the SQLite/PostgreSQL Knowledge Graph.
+1. **The Classifier:** Analyzes the prompt complexity to determine if standard processing or the heavy multi-agent engine is required.
+2. **The Principal (Meta-Reasoning):** Evaluates the user's core intent to prevent XY problems and establish clear objective boundaries.
+3. **The Divergent (Lateral Thinking):** Injects associative creativity, querying the vectorized Memory Graph for tangential context.
+4. **The Architect (Engineering):** Synthesizes the creative and contextual data into a pragmatic, structured technical blueprint.
+5. **The Red Team (Validation):** Critiques the engineering plan for edge cases, security flaws, and bottlenecks, forcing a pipeline loop if fatal flaws are detected.
+6. **The Executive (Synthesis):** Resolves conflicts across the agent pipeline and produces the final, polished response for the user.
+* *(Background)* **The Memory Extractor:** Asynchronously parses the final response and updates the persistent Knowledge Graph (SQLite/PostgreSQL) with newly learned concepts.
 
 ---
 
-## Local Development
+## Technical Stack
+
+- **Backend:** Python 3.11+, FastAPI, SQLAlchemy (Async), Uvicorn
+- **Frontend:** TypeScript, React, Vite, TailwindCSS
+- **Database:** PostgreSQL (Production) / SQLite (Local Development)
+- **AI Integration:** Google Gemini 2.5 Pro (via Google AI Studio)
+- **Infrastructure:** Docker, Docker Compose, Nginx
+
+---
+
+## Local Development Setup
 
 ### Requirements
-- Python 3.10+
-- Node.js 18+
+- Docker and Docker Compose (Recommended)
+- Python 3.11+ (For manual backend execution)
+- Node.js 20+ (For manual frontend execution)
 
-### 1. Backend (FastAPI)
+### Quick Start (Docker)
+The easiest way to run Chimera locally is using Docker Compose:
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/aaravku05/project-chimera.git
+cd project-chimera
+
+# 2. Configure Environment Variables
+cp docker.env.example .env
+# Edit .env with your Google Gemini API Key and desired passwords
+
+# 3. Build and Start the Stack
+docker compose up -d --build
+```
+The application will be available at `http://localhost`.
+
+### Manual Execution
+
+**Backend (FastAPI)**
 ```bash
 cd backend
 python -m venv .venv
 source .venv/Scripts/activate  # (Windows)
 pip install -r requirements.txt
-# Copy .env.example to .env and add your Google AI Studio API key
-# Set CHIMERA_JWT_SECRET_KEY to a secure random string!
 python -m uvicorn app.main:app --reload
 ```
 
-### 2. Frontend (React/Vite)
+**Frontend (Vite)**
 ```bash
 cd frontend
 npm install
@@ -43,29 +70,22 @@ npm run dev
 
 ---
 
-## Deployment (Production Mode)
+## Production Deployment
 
-### 1. Database (PostgreSQL / Supabase)
-While Chimera defaults to local SQLite for testing, production multi-user environments require PostgreSQL to prevent database locks.
-- Create a new Supabase project (or run Postgres on a Linux VPS).
-- Get the Connection String.
-- In your backend `.env`, set: `CHIMERA_DATABASE_URL="postgresql+asyncpg://..."`
+Chimera is fully containerized and production-ready for deployment to any Linux VPS or Azure Virtual Machine.
 
-### 2. Backend (Render / VPS)
-- Connect your GitHub repo to a cloud provider.
-- Build Command: `pip install -r requirements.txt`
-- Start Command: `gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`
-- Required Environment Variables:
-  - `CHIMERA_GOOGLE_API_KEY`
-  - `CHIMERA_DATABASE_URL`
-  - `CHIMERA_JWT_SECRET_KEY`
-  - `CHIMERA_FRONTEND_URL` (For CORS)
+1. **Database:** The `docker-compose.yml` file automatically provisions an isolated PostgreSQL container with a persistent data volume.
+2. **Routing:** Nginx serves the compiled Vite frontend and reverse-proxies `/api` requests to the FastAPI backend, eliminating CORS issues.
+3. **Security:** Ensure `CHIMERA_JWT_SECRET_KEY` and database passwords are set to secure random strings in your `.env` file before deployment.
 
-### 3. Frontend (Vercel / Cloudflare Pages)
-- Import the `frontend` folder.
-- Set Environment Variable:
-  - `VITE_API_URL`: Your backend URL (e.g., `https://chimera-api.yourdomain.com`)
-- Deploy!
+To deploy to a server:
+```bash
+git clone https://github.com/aaravku05/project-chimera.git
+cd project-chimera
+cp docker.env.example .env
+nano .env  # Configure your server IP/Domain and secrets
+docker compose up -d --build
+```
 
 ---
 
