@@ -28,11 +28,18 @@ services:
     environment:
       - CHIMERA_DATABASE_URL=postgresql+asyncpg://${CHIMERA_PG_USER:-chimera}:${CHIMERA_PG_PASSWORD:-chimera_secure_pass_123}@postgres:5432/${CHIMERA_PG_DB:-chimera_db}
       - CHIMERA_WHATSAPP_SIDECAR_URL=http://whatsapp-sidecar:3001
+      - CHIMERA_FRONTEND_URL=${CHIMERA_FRONTEND_URL:-http://localhost}
+      - CHIMERA_BACKEND_URL=${CHIMERA_BACKEND_URL:-http://backend:8000}
       - CHIMERA_GOOGLE_API_KEY=${CHIMERA_GOOGLE_API_KEY}
       - CHIMERA_JWT_SECRET_KEY=${CHIMERA_JWT_SECRET_KEY}
+      - CHIMERA_SIDECAR_SHARED_SECRET=${CHIMERA_SIDECAR_SHARED_SECRET:-chimera_sidecar_default_secret}
       - CHIMERA_ZOHO_SMTP_USER=${CHIMERA_ZOHO_SMTP_USER}
       - CHIMERA_ZOHO_SMTP_PASSWORD=${CHIMERA_ZOHO_SMTP_PASSWORD}
+      - CHIMERA_ZOHO_SMTP_HOST=${CHIMERA_ZOHO_SMTP_HOST:-smtp.zoho.com}
+      - CHIMERA_ZOHO_SMTP_PORT=${CHIMERA_ZOHO_SMTP_PORT:-465}
+      - CHIMERA_ZOHO_FROM_EMAIL=${CHIMERA_ZOHO_FROM_EMAIL}
       - CHIMERA_WHATSAPP_BOT_NUMBER=${CHIMERA_WHATSAPP_BOT_NUMBER}
+      - CHIMERA_GEMINI_MODEL=${CHIMERA_GEMINI_MODEL:-gemini-2.5-pro}
     ports:
       - "8000:8000"
     depends_on:
@@ -53,6 +60,8 @@ services:
     environment:
       - SIDECAR_PORT=3001
       - CHIMERA_BACKEND_URL=http://backend:8000
+      - FRONTEND_URL=${CHIMERA_FRONTEND_URL:-http://localhost}
+      - CHIMERA_SIDECAR_SHARED_SECRET=${CHIMERA_SIDECAR_SHARED_SECRET:-chimera_sidecar_default_secret}
     volumes:
       - whatsapp-auth-data:/app/auth_info
     ports:

@@ -470,7 +470,16 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
                 </p>
               </div>
 
-              {/* Danger Zone: Delete Account (GDPR Article 17) */}
+              {/* Legal Documents Links */}
+              <div className="p-4 rounded-2xl bg-zinc-100/50 dark:bg-zinc-800/30 border border-zinc-200/40 dark:border-zinc-800/50 space-y-2">
+                <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Legal Documents</p>
+                <div className="flex flex-wrap gap-2">
+                  <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-700/60 text-[11px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors">Privacy Policy</a>
+                  <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-700/60 text-[11px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors">Terms of Service</a>
+                  <a href="/legal/cookies" target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-700/60 text-[11px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors">Cookie Policy</a>
+                </div>
+              </div>
+
               <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 space-y-3">
                 <div className="flex items-center gap-2 font-extrabold text-xs text-red-600 dark:text-red-400">
                   <ShieldAlert className="w-4 h-4 shrink-0" />

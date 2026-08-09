@@ -83,9 +83,12 @@ export const PhoneVerification: React.FC = () => {
     const connectSocket = async () => {
       try {
         const { io } = await import('socket.io-client');
-        const sidecarUrl = import.meta.env.VITE_WHATSAPP_SIDECAR_URL || 'http://localhost:3001';
+        const sidecarUrl = import.meta.env.VITE_WHATSAPP_SIDECAR_URL || (
+          window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin
+        );
         
         socket = io(sidecarUrl, {
+          path: window.location.hostname === 'localhost' ? '/socket.io/' : '/socket.io/',
           transports: ['websocket', 'polling'],
           reconnection: true,
           reconnectionAttempts: 10,

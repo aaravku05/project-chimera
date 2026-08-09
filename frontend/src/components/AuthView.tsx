@@ -411,6 +411,13 @@ export const AuthView: React.FC = () => {
                 <p className="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium max-w-xs mx-auto leading-normal">
                   ⚡ Beta Notice: Chimera uses Google Gemini API Free Tier. AI prompts may be processed by Google for model training per Google Terms.
                 </p>
+                <div className="flex items-center justify-center gap-3 text-[10px] text-zinc-400 dark:text-zinc-500 font-semibold">
+                  <a href="/legal/privacy" className="hover:text-indigo-500 transition-colors">Privacy Policy</a>
+                  <span>·</span>
+                  <a href="/legal/terms" className="hover:text-indigo-500 transition-colors">Terms of Service</a>
+                  <span>·</span>
+                  <a href="/legal/cookies" className="hover:text-indigo-500 transition-colors">Cookies</a>
+                </div>
               </div>
             </div>
           )}
