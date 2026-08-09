@@ -127,11 +127,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({ onClose }) => {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
         toast.success('Account data exported successfully!');
-      } else if (res.status === 401) {
-        toast.error('Session expired. Please log in again to export data.');
       } else {
         const errData = await res.json().catch(() => ({}));
-        toast.error(errData.detail || `Failed to export data (HTTP ${res.status}).`);
+        toast.error(errData.detail || 'Failed to export data (Server error).');
       }
     } catch (err) {
       console.error('Export error:', err);

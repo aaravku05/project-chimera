@@ -49,8 +49,10 @@ async def get_current_user(
         username: str = payload.get("sub")
         user_id: str = payload.get("user_id")
         if username is None and user_id is None:
+            print(f"[AUTH_UTILS] Missing claims in token: {payload}")
             raise credentials_exception
-    except jwt.InvalidTokenError:
+    except jwt.InvalidTokenError as e:
+        print(f"[AUTH_UTILS] Invalid token error: {e}")
         raise credentials_exception
     
     # Look up by user_id first (new tokens), fall back to username (legacy tokens)
@@ -61,6 +63,7 @@ async def get_current_user(
     
     user_model = result.scalar_one_or_none()
     if user_model is None:
+        print(f"[AUTH_UTILS] User not found: user_id={user_id}, username={username}")
         raise credentials_exception
         
     if user_model.status == "SUSPENDED":
