@@ -120,8 +120,8 @@ async def _create_user_with_workspace(
         is_approved=True,  # Clearance is automatic!
         is_email_verified=is_email_verified,
         google_uid=google_uid,
-        is_phone_verified=False,
-        status=UserStatus.PENDING_PHONE_VERIFICATION.value,
+        is_phone_verified=True,
+        status=UserStatus.ACTIVE.value,
         plan_tier="free",
         rate_limit_rpm=2,
         rate_limit_rpd=5,

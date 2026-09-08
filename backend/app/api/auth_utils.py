@@ -83,12 +83,7 @@ async def get_current_approved_user(current_user: User = Depends(get_current_use
     return current_user
 
 async def get_current_verified_user(current_user: User = Depends(get_current_approved_user)) -> User:
-    """Ensures user has completed phone verification and is ACTIVE."""
-    if not current_user.is_phone_verified or current_user.status != "ACTIVE":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="PHONE_VERIFICATION_REQUIRED"
-        )
+    """Legacy dependency kept for compatibility; phone verification is no longer required."""
     return current_user
 
 async def get_current_admin_user(current_user: User = Depends(get_current_approved_user)) -> User:
