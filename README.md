@@ -91,6 +91,4 @@ docker compose up -d --build
 
 ## License
 
-**Copyright (c) 2026. All Rights Reserved.**
-
-This project and its source code are proprietary and confidential. No license is granted to copy, distribute, modify, or use this software without explicit written permission from the owner.
+This project is licensed under the [MIT License](LICENSE).
